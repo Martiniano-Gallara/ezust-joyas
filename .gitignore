@@ -11,3 +11,7 @@ __pycache__/
 crop_assets*.py
 process_images.py
 setup_assets.py
+
+# Local SQLite database & uploaded media
+data/*.db*
+assets/uploads/

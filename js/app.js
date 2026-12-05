@@ -367,13 +367,16 @@ const PRODUCTS_DATA = [
   }
 ];
 
-// --- Currency Config ---
+// --- Currency Config (hydrated from /api/store/bootstrap) ---
 const CURRENCY_RATES = {
-  ARS: { symbol: "$", rate: 1, format: (val) => `$ ${val.toLocaleString("es-AR")}` },
-  USD: { symbol: "USD $", rate: 0.00095, format: (val) => `USD $ ${(val * 0.00095).toFixed(0)}` }
+  ARS: { symbol: "$", rate: 1, format: (val) => `$ ${Math.round(val).toLocaleString("es-AR")}` },
+  USD: { symbol: "USD $", rate: 0.00095, format: (val) => `USD $ ${(val * 0.00095).toFixed(0)}` },
+  EUR: { symbol: "€", rate: 0.00088, format: (val) => `€ ${(val * 0.00088).toFixed(0)}` }
 };
 
 let currentCurrency = "ARS";
+let liveStoreBootstrap = null;
+let appliedCartCoupon = null;
 
 // --- State Management ---
 let state = {
@@ -382,6 +385,81 @@ let state = {
   currentCategory: "all",
   currentSort: "featured"
 };
+
+function getEffectivePriceARS(product) {
+  if (!product) return 0;
+  if (typeof product.finalPriceARS === "number") return product.finalPriceARS;
+  const pct = Number(product.effectiveDiscountPercent || product.discountPercent || 0);
+  if (pct > 0) return Math.round(product.priceARS * (1 - pct / 100));
+  return product.priceARS;
+}
+
+async function loadStoreBootstrap() {
+  try {
+    const res = await fetch("/api/store/bootstrap", { cache: "no-store" });
+    if (!res.ok) return;
+    const data = await res.json();
+    liveStoreBootstrap = data;
+
+    if (data.store && data.store.currencies) {
+      for (const [code, cfg] of Object.entries(data.store.currencies)) {
+        if (!cfg) continue;
+        const rate = Number(cfg.rate) || 1;
+        const symbol = cfg.symbol || code;
+        CURRENCY_RATES[code] = {
+          symbol,
+          rate,
+          active: cfg.active !== false,
+          format: (val) => code === "ARS"
+            ? `$ ${Math.round(val).toLocaleString("es-AR")}`
+            : `${symbol} ${(val * rate).toFixed(0)}`
+        };
+      }
+      if (data.store.defaultCurrency && CURRENCY_RATES[data.store.defaultCurrency]?.active !== false) {
+        currentCurrency = data.store.defaultCurrency;
+      }
+      syncCurrencyDropdownOptions();
+    }
+
+    syncCatalogCategoryButtons();
+    renderProducts();
+    renderCart();
+    renderWishlist();
+  } catch (err) {
+    console.warn("[Ezüst] Storefront bootstrap fallback:", err.message);
+  }
+}
+
+function syncCurrencyDropdownOptions() {
+  const menu = document.getElementById("currencyMenu");
+  const label = document.getElementById("currentCurrencyLabel");
+  if (label) label.innerText = currentCurrency;
+  if (!menu || !liveStoreBootstrap?.store?.currencies) return;
+
+  const names = { ARS: "Pesos ($)", USD: "Dólares ($)", EUR: "Euros (€)" };
+  const entries = Object.entries(liveStoreBootstrap.store.currencies).filter(([, c]) => c && c.active !== false);
+  if (entries.length === 0) return;
+
+  menu.innerHTML = entries.map(([code]) => `
+    <button type="button" class="currency-menu-item ${code === currentCurrency ? "active" : ""}" data-currency="${code}">
+      <span class="currency-item-code">${code}</span>
+      <span class="currency-item-name">${names[code] || code}</span>
+      <span class="currency-item-dot">✦</span>
+    </button>
+  `).join("");
+  initCurrencySelector();
+}
+
+function syncCatalogCategoryButtons() {
+  const bar = document.querySelector(".filter-categories");
+  if (!bar || !liveStoreBootstrap?.categories?.length) return;
+  bar.innerHTML = `
+    <button class="filter-btn ${state.currentCategory === "all" ? "active" : ""}" data-category="all">Todas las Joyas</button>
+    ${liveStoreBootstrap.categories.map(c => `
+      <button class="filter-btn ${state.currentCategory === c.slug ? "active" : ""}" data-category="${c.slug}">${c.name}</button>
+    `).join("")}
+  `;
+}
 
 // --- DOM Elements ---
 document.addEventListener("DOMContentLoaded", () => {
@@ -406,6 +484,7 @@ document.addEventListener("DOMContentLoaded", () => {
   initNewsletter();
   updateCartBadge();
   updateWishlistBadge();
+  loadStoreBootstrap();
 });
 
 // --- 4K Cinematic Hero & Micro-Interactions (Delicate Diamond Sparkles) ---
@@ -567,18 +646,10 @@ function initHeader() {
 }
 
 // --- Render Products Catalog ---
-// Helper to dynamically read catalog products from admin database if present
+// Helper to dynamically read catalog products from unified backend database (fallback to PRODUCTS_DATA offline)
 function getCatalogProducts() {
-  try {
-    const raw = localStorage.getItem("ezust_db_products");
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed) && parsed.length > 0) {
-        return parsed.filter(p => p.active !== false);
-      }
-    }
-  } catch (e) {
-    console.warn("[Ezüst] Falling back to default PRODUCTS_DATA", e);
+  if (liveStoreBootstrap && Array.isArray(liveStoreBootstrap.products)) {
+    return liveStoreBootstrap.products;
   }
   return PRODUCTS_DATA;
 }
@@ -596,9 +667,11 @@ function renderProducts() {
 
   // Sort filter
   if (state.currentSort === "low-price") {
-    filtered.sort((a, b) => a.priceARS - b.priceARS);
+    filtered.sort((a, b) => getEffectivePriceARS(a) - getEffectivePriceARS(b));
   } else if (state.currentSort === "high-price") {
-    filtered.sort((a, b) => b.priceARS - a.priceARS);
+    filtered.sort((a, b) => getEffectivePriceARS(b) - getEffectivePriceARS(a));
+  } else {
+    filtered.sort((a, b) => (b.featured ? 1 : 0) - (a.featured ? 1 : 0));
   }
 
   const limitAttr = grid.getAttribute("data-limit");
@@ -624,17 +697,26 @@ function renderProducts() {
 
   filtered.forEach(product => {
     const isWished = state.wishlist.some(item => item.id === product.id);
-    const installmentVal = (product.priceARS / 6).toFixed(0);
-    const formattedPrice = CURRENCY_RATES[currentCurrency].format(product.priceARS);
+    const effectivePrice = getEffectivePriceARS(product);
+    const discountPct = Number(product.effectiveDiscountPercent || product.discountPercent || 0);
+    const isOutOfStock = Boolean(product.isOutOfStock || (typeof product.totalStock === "number" && product.totalStock <= 0));
+    const installmentVal = Math.round(effectivePrice / 6);
+    const formattedPrice = CURRENCY_RATES[currentCurrency].format(effectivePrice);
+    const formattedOriginal = CURRENCY_RATES[currentCurrency].format(product.priceARS);
+
+    let badgeText = product.badge || "";
+    if (isOutOfStock) badgeText = "Agotado";
+    else if (discountPct > 0) badgeText = `${discountPct}% OFF`;
+    else if (product.isNew && !badgeText) badgeText = "Novedad";
 
     const card = document.createElement("article");
-    card.className = "product-card";
+    card.className = `product-card ${isOutOfStock ? "is-out-of-stock" : ""}`;
     card.innerHTML = `
-      ${product.badge ? `<span class="product-badge-tag">${product.badge}</span>` : ""}
+      ${badgeText ? `<span class="product-badge-tag ${isOutOfStock ? "badge-agotado" : (discountPct > 0 ? "badge-promo" : "")}">${badgeText}</span>` : ""}
       
       <div class="product-media-container" onclick="openQuickView('${product.id}')" style="cursor: pointer;">
         <img src="${product.image}" alt="${product.name}" class="product-img-main" loading="lazy">
-        <img src="${product.hoverImage}" alt="${product.name} detalle" class="product-img-hover" loading="lazy">
+        <img src="${product.hoverImage || product.image}" alt="${product.name} detalle" class="product-img-hover" loading="lazy">
       </div>
 
       <div class="product-card-actions">
@@ -653,27 +735,30 @@ function renderProducts() {
       </div>
 
       <div class="product-info">
-        <span class="product-category-sub">${product.category}</span>
+        <span class="product-category-sub">${product.subcategory ? `${product.category} · ${product.subcategory}` : product.category}</span>
         <h3 class="product-title" onclick="openQuickView('${product.id}')" style="cursor: pointer;">${product.name}</h3>
         
         <div class="product-metals-list">
           <span class="metal-dot metal-gold" title="Oro 18K"></span>
           <span class="metal-dot metal-silver" title="Plata 925"></span>
-          <span class="metal-label-text">${product.metals.join(" · ")}</span>
+          <span class="metal-label-text">${(product.metals || []).join(" · ")}</span>
         </div>
 
         <div class="product-pricing">
-          <span class="product-price">${formattedPrice}</span>
+          <div style="display:flex; align-items:baseline; gap:0.5rem; flex-wrap:wrap;">
+            <span class="product-price">${formattedPrice}</span>
+            ${discountPct > 0 ? `<span class="product-price-old">${formattedOriginal}</span>` : ""}
+          </div>
           <span class="product-installments">6x $ ${Number(installmentVal).toLocaleString("es-AR")} sin interés</span>
         </div>
 
-        <button class="btn-add-bag-card" onclick="addToCart('${product.id}')">
+        <button class="btn-add-bag-card" ${isOutOfStock ? "disabled" : ""} onclick="addToCart('${product.id}')">
           <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
             <path d="M6 2L3 6v14a2 2 0 002 2h14a2 2 0 002-2V6l-3-4z"></path>
             <line x1="3" y1="6" x2="21" y2="6"></line>
             <path d="M16 10a4 4 0 01-8 0"></path>
           </svg>
-          Añadir a la Bolsa
+          ${isOutOfStock ? "Sin Stock" : "Añadir a la Bolsa"}
         </button>
       </div>
     `;
@@ -970,24 +1055,47 @@ function closeDrawer(drawer) {
 }
 
 // --- Cart Functions ---
-function addToCart(productId, metal = null, size = null) {
+function addToCart(productId, metal = null, size = null, variantId = null) {
   const product = getCatalogProducts().find(p => p.id === productId);
   if (!product) return;
 
-  const chosenMetal = metal || product.metals[0];
-  const chosenSize = size || (product.sizes ? product.sizes[0] : "Única");
+  const variants = Array.isArray(product.variants) ? product.variants.filter(v => v.active !== false) : [];
+  let chosenVariant = null;
+  if (variants.length > 0) {
+    chosenVariant = (variantId && variants.find(v => v.id === variantId))
+      || variants.find(v => (!size || v.size === size) && (!metal || v.material === metal) && v.stock > 0)
+      || variants.find(v => v.stock > 0)
+      || variants[0];
+  }
+
+  if (chosenVariant && chosenVariant.stock <= 0) {
+    showToast("Sin stock disponible", `${product.name} (${chosenVariant.size}) está agotado temporalmente.`);
+    return;
+  }
+
+  const chosenMetal = metal || (chosenVariant ? chosenVariant.material : (product.metals && product.metals[0]) || "Plata 925");
+  const chosenSize = size || (chosenVariant ? chosenVariant.size : (product.sizes ? product.sizes[0] : "Única"));
+  const effectivePrice = getEffectivePriceARS(product) + (chosenVariant ? (chosenVariant.priceDeltaARS || 0) : 0);
 
   const existing = state.cart.find(
     item => item.id === productId && item.metal === chosenMetal && item.size === chosenSize
   );
 
   if (existing) {
+    if (chosenVariant && existing.quantity + 1 > chosenVariant.stock) {
+      showToast("Stock máximo alcanzado", `Solo hay ${chosenVariant.stock} unidad(es) disponibles de ${product.name} (${chosenSize}).`);
+      return;
+    }
     existing.quantity += 1;
+    existing.priceARS = effectivePrice;
+    existing.variantId = chosenVariant ? chosenVariant.id : existing.variantId;
   } else {
     state.cart.push({
       id: product.id,
+      variantId: chosenVariant ? chosenVariant.id : null,
+      category: product.category,
       name: product.name,
-      priceARS: product.priceARS,
+      priceARS: effectivePrice,
       image: product.image,
       metal: chosenMetal,
       size: chosenSize,
@@ -1034,6 +1142,170 @@ function updateCartBadge() {
   if (badge) badge.innerText = count;
 }
 
+function ensureCartCheckoutControls(footer) {
+  if (!footer || document.getElementById("cartCheckoutExtras")) return;
+
+  const store = liveStoreBootstrap?.store;
+  const paymentMethods = store?.paymentMethods || [
+    { id: "pm-transfer", name: "Transferencia Bancaria", discountPercent: 15 },
+    { id: "pm-card", name: "Tarjeta de Crédito (6 cuotas sin interés)", discountPercent: 0 }
+  ];
+  const shippingMethods = store?.shippingMethods || [
+    { id: "ship-pickup", name: "Retiro en Atelier (Belgrano 1047)", costARS: 0, freeOverARS: 0 },
+    { id: "ship-andreani", name: "Andreani Envío Asegurado", costARS: 8500, freeOverARS: 120000 }
+  ];
+
+  const box = document.createElement("div");
+  box.id = "cartCheckoutExtras";
+  box.className = "cart-checkout-extras";
+  box.innerHTML = `
+    <div class="cart-coupon-row">
+      <input type="text" id="cartCouponInput" class="cart-mini-input" placeholder="Código de cupón (opcional)" autocomplete="off">
+      <button type="button" id="cartApplyCouponBtn" class="cart-coupon-btn">Aplicar</button>
+    </div>
+    <div id="cartCouponStatus" class="cart-coupon-status"></div>
+    <div class="cart-checkout-fields">
+      <select id="cartShippingSelect" class="cart-mini-input" aria-label="Método de envío">
+        ${shippingMethods.map(s => `<option value="${s.id}" data-cost="${s.costARS}" data-free="${s.freeOverARS}">${s.name}${s.costARS > 0 ? ` (+$${Number(s.costARS).toLocaleString("es-AR")})` : " (Gratis)"}</option>`).join("")}
+      </select>
+      <select id="cartPaymentSelect" class="cart-mini-input" aria-label="Método de pago">
+        ${paymentMethods.map(p => `<option value="${p.id}" data-disc="${p.discountPercent}">${p.name}${p.discountPercent > 0 ? ` (${p.discountPercent}% OFF)` : ""}</option>`).join("")}
+      </select>
+      <input type="text" id="checkoutCustName" class="cart-mini-input" placeholder="Tu nombre y apellido *" required>
+      <input type="tel" id="checkoutCustPhone" class="cart-mini-input" placeholder="Tu WhatsApp (ej: 3576 41-5867) *" required>
+      <input type="text" id="checkoutCustAddress" class="cart-mini-input" placeholder="Dirección / Localidad (para envíos)">
+    </div>
+  `;
+
+  footer.insertBefore(box, footer.firstChild);
+
+  document.getElementById("cartApplyCouponBtn").onclick = applyCartCoupon;
+  document.getElementById("cartShippingSelect").onchange = () => renderCart();
+  document.getElementById("cartPaymentSelect").onchange = () => renderCart();
+}
+
+async function applyCartCoupon() {
+  const input = document.getElementById("cartCouponInput");
+  const statusEl = document.getElementById("cartCouponStatus");
+  const code = input ? input.value.trim() : "";
+  if (!code) {
+    appliedCartCoupon = null;
+    if (statusEl) statusEl.textContent = "";
+    renderCart();
+    return;
+  }
+
+  try {
+    const res = await fetch("/api/store/promotions/validate", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        code,
+        items: state.cart.map(it => ({
+          productId: it.id,
+          category: it.category || "",
+          lineSubtotalARS: it.priceARS * it.quantity
+        }))
+      })
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      appliedCartCoupon = null;
+      if (statusEl) {
+        statusEl.textContent = data.error || "Cupón no válido.";
+        statusEl.style.color = "#C94A4A";
+      }
+    } else {
+      appliedCartCoupon = data;
+      if (statusEl) {
+        statusEl.textContent = `✦ Cupón ${data.promotion.code} aplicado (-$${data.discountARS.toLocaleString("es-AR")})`;
+        statusEl.style.color = "#2A7B52";
+      }
+    }
+    renderCart();
+  } catch {
+    if (statusEl) {
+      statusEl.textContent = "No se pudo validar el cupón.";
+      statusEl.style.color = "#C94A4A";
+    }
+  }
+}
+
+async function submitStoreCheckout(e, forceTransfer = false) {
+  if (e) e.preventDefault();
+  if (state.cart.length === 0) return;
+
+  const nameInput = document.getElementById("checkoutCustName");
+  const phoneInput = document.getElementById("checkoutCustPhone");
+  const addressInput = document.getElementById("checkoutCustAddress");
+  const shipSelect = document.getElementById("cartShippingSelect");
+  const paySelect = document.getElementById("cartPaymentSelect");
+
+  const customerName = nameInput ? nameInput.value.trim() : "";
+  const customerPhone = phoneInput ? phoneInput.value.trim() : "";
+  if (!customerName || !customerPhone) {
+    showToast("Completá tus datos", "Ingresá tu nombre y WhatsApp en la bolsa para registrar tu pedido.");
+    if (!customerName && nameInput) nameInput.focus();
+    else if (phoneInput) phoneInput.focus();
+    return;
+  }
+
+  let paymentMethodId = paySelect ? paySelect.value : "pm-transfer";
+  if (forceTransfer) {
+    const transferOpt = Array.from(paySelect?.options || []).find(o => Number(o.dataset.disc) > 0);
+    if (transferOpt) paymentMethodId = transferOpt.value;
+  }
+
+  try {
+    const res = await fetch("/api/store/orders", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        customerName,
+        customerPhone,
+        shippingAddress: addressInput ? addressInput.value.trim() : "",
+        shippingMethodId: shipSelect ? shipSelect.value : "",
+        paymentMethodId,
+        promoCode: appliedCartCoupon?.promotion?.code || "",
+        items: state.cart.map(it => ({
+          productId: it.id,
+          variantId: it.variantId || undefined,
+          metal: it.metal,
+          size: it.size,
+          quantity: it.quantity
+        }))
+      })
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      showToast("No se pudo confirmar", data.error || "Revisá el stock disponible.");
+      return;
+    }
+
+    const order = data.order;
+    const waPhone = liveStoreBootstrap?.store?.whatsappNumber || "5493576415867";
+    let msg = `Hola Ezüst Joyas! ✨ Confirmé mi pedido *#${order.id}* desde la tienda online:\n\n`;
+    order.items.forEach(it => {
+      msg += `• ${it.productName} (${it.variantLabel}) x${it.quantity} - $${it.lineTotalARS.toLocaleString("es-AR")}\n`;
+    });
+    if (order.discountARS > 0) msg += `\nDescuento aplicado: -$${order.discountARS.toLocaleString("es-AR")} ARS`;
+    if (order.shippingCostARS > 0) msg += `\nEnvío (${order.shippingMethod}): $${order.shippingCostARS.toLocaleString("es-AR")} ARS`;
+    msg += `\n*Total: $${order.totalARS.toLocaleString("es-AR")} ARS*\nMétodo de pago: ${order.paymentMethod}\nNombre: ${order.customerName}`;
+
+    state.cart = [];
+    appliedCartCoupon = null;
+    saveCart();
+    updateCartBadge();
+    renderCart();
+    await loadStoreBootstrap();
+
+    showToast(`Pedido #${order.id} registrado`, "Te redirigimos a WhatsApp para coordinar el pago y envío.");
+    window.open(`https://wa.me/${waPhone}?text=${encodeURIComponent(msg)}`, "_blank", "noopener");
+  } catch {
+    showToast("Error de conexión", "No pudimos conectar con el servidor para registrar el pedido.");
+  }
+}
+
 function renderCart() {
   const container = document.getElementById("cartItemsContainer");
   const footer = document.getElementById("cartDrawerFooter");
@@ -1064,7 +1336,10 @@ function renderCart() {
     return;
   }
 
-  if (footer) footer.style.display = "block";
+  if (footer) {
+    footer.style.display = "block";
+    ensureCartCheckoutControls(footer);
+  }
 
   let totalARS = 0;
   let totalItems = 0;
@@ -1100,32 +1375,40 @@ function renderCart() {
     container.appendChild(itemEl);
   });
 
-  const cashTotalARS = Math.round(totalARS * 0.85);
+  const shipSelect = document.getElementById("cartShippingSelect");
+  const paySelect = document.getElementById("cartPaymentSelect");
+  const selectedShipOpt = shipSelect?.selectedOptions?.[0];
+  const shipBase = Number(selectedShipOpt?.dataset?.cost || 0);
+  const shipFreeOver = Number(selectedShipOpt?.dataset?.free || 0);
+  const shippingARS = (shipFreeOver > 0 && totalARS >= shipFreeOver) ? 0 : shipBase;
+
+  const couponDisc = appliedCartCoupon ? Number(appliedCartCoupon.discountARS || 0) : 0;
+  const afterCoupon = Math.max(0, totalARS - couponDisc);
+  const payDiscPct = Number(paySelect?.selectedOptions?.[0]?.dataset?.disc || 0);
+  const payDisc = payDiscPct > 0 ? Math.round(afterCoupon * (payDiscPct / 100)) : 0;
+  const finalTotalARS = Math.max(0, afterCoupon - payDisc + shippingARS);
+  const cashTotalARS = Math.round(afterCoupon * 0.85) + shippingARS;
 
   if (subtotalElem) {
-    subtotalElem.innerText = CURRENCY_RATES[currentCurrency].format(totalARS);
+    subtotalElem.innerText = CURRENCY_RATES[currentCurrency].format(finalTotalARS);
   }
   if (transferPriceElem) {
     transferPriceElem.innerText = `$ ${cashTotalARS.toLocaleString("es-AR")}`;
   }
 
-  // Set WhatsApp Checkout Links
-  let msg = `Hola Ezust Joyas! ✨ Me gustaría encargar las siguientes piezas de su Atelier:\n\n`;
-  state.cart.forEach(item => {
-    msg += `• ${item.name} (${item.metal}, Talla ${item.size}) x${item.quantity} - $${(item.priceARS * item.quantity).toLocaleString("es-AR")}\n`;
-  });
-  msg += `\nSubtotal: $${totalARS.toLocaleString("es-AR")} ARS\nTotal c/ Transferencia (15% OFF): $${cashTotalARS.toLocaleString("es-AR")} ARS\n\n¿Tienen disponibilidad y asesoría de envío? Muchas gracias!`;
-
   if (checkoutBtn) {
-    checkoutBtn.href = `https://wa.me/5493576415867?text=${encodeURIComponent(msg)}`;
+    checkoutBtn.href = "#confirmar-pedido";
+    checkoutBtn.removeAttribute("target");
+    checkoutBtn.onclick = (e) => submitStoreCheckout(e, false);
     if (checkoutBtnText) {
-      checkoutBtnText.innerText = `Finalizar Pedido (${totalItems} ${totalItems === 1 ? 'joya' : 'joyas'})`;
+      checkoutBtnText.innerText = `Confirmar Pedido (${totalItems} ${totalItems === 1 ? "joya" : "joyas"})`;
     }
   }
 
   if (checkoutTransferBtn) {
-    const transferMsg = msg + `\n(Deseo abonar con Transferencia Bancaria para aprovechar el 15% OFF)`;
-    checkoutTransferBtn.href = `https://wa.me/5493576415867?text=${encodeURIComponent(transferMsg)}`;
+    checkoutTransferBtn.href = "#confirmar-transferencia";
+    checkoutTransferBtn.removeAttribute("target");
+    checkoutTransferBtn.onclick = (e) => submitStoreCheckout(e, true);
   }
 }
 
@@ -1242,17 +1525,25 @@ function openProductSheet(productId) {
 
   if (!canvas || !container) return;
 
-  currentSheetMetal = product.metals[0];
-  currentSheetSize = product.sizes ? product.sizes[0] : "Única";
+  const variants = Array.isArray(product.variants) ? product.variants.filter(v => v.active !== false) : [];
+  const firstAvailable = variants.find(v => v.stock > 0) || variants[0] || null;
+  currentSheetMetal = (firstAvailable && firstAvailable.material) || (product.metals && product.metals[0]) || "Plata 925";
+  currentSheetSize = (firstAvailable && firstAvailable.size) || (product.sizes ? product.sizes[0] : "Única");
 
-  const isWished = state.wishlist.some(item => item.id === product.id);
-  const formattedPrice = CURRENCY_RATES[currentCurrency].format(product.priceARS);
-  const installmentVal = (product.priceARS / 6).toFixed(0);
-  const cashPriceARS = Math.round(product.priceARS * 0.85);
-  const formattedCashPrice = CURRENCY_RATES[currentCurrency] 
+  const effectivePrice = getEffectivePriceARS(product);
+  const discountPct = Number(product.effectiveDiscountPercent || product.discountPercent || 0);
+  const isOutOfStock = Boolean(product.isOutOfStock || (typeof product.totalStock === "number" && product.totalStock <= 0));
+  const formattedPrice = CURRENCY_RATES[currentCurrency].format(effectivePrice);
+  const formattedOriginal = CURRENCY_RATES[currentCurrency].format(product.priceARS);
+  const installmentVal = Math.round(effectivePrice / 6);
+  const cashPriceARS = Math.round(effectivePrice * 0.85);
+  const formattedCashPrice = CURRENCY_RATES[currentCurrency]
     ? (currentCurrency === "ARS" ? `$ ${cashPriceARS.toLocaleString("es-AR")}` : CURRENCY_RATES[currentCurrency].format(cashPriceARS))
     : `$ ${cashPriceARS.toLocaleString("es-AR")}`;
 
+  const gallery = Array.isArray(product.gallery) && product.gallery.length
+    ? product.gallery
+    : Array.from(new Set([product.image, product.hoverImage].filter(Boolean)));
   const isRingOrHasSizes = product.category === "anillos" || (product.sizes && product.sizes.some(s => s.toLowerCase().includes("talla") || !isNaN(s)));
 
   container.innerHTML = `
@@ -1260,8 +1551,17 @@ function openProductSheet(productId) {
       <!-- Left Column: Gallery & Zoom -->
       <div class="sheet-gallery-col">
         <div class="sheet-main-image-frame" id="sheetMainImgFrame">
-          <img id="sheetMainImg" src="${product.image}" alt="${product.name}" class="sheet-main-img">
+          <img id="sheetMainImg" src="${gallery[0] || product.image}" alt="${product.name}" class="sheet-main-img">
         </div>
+        ${gallery.length > 1 ? `
+          <div class="sheet-thumbs-row">
+            ${gallery.map((src, idx) => `
+              <button type="button" class="sheet-thumb-btn ${idx === 0 ? "active" : ""}" onclick="switchSheetImage('${src}', this)">
+                <img src="${src}" alt="${product.name} vista ${idx + 1}">
+              </button>
+            `).join("")}
+          </div>
+        ` : ""}
       </div>
 
       <!-- Right Column: Editorial Data & Calibrator -->
@@ -1269,7 +1569,13 @@ function openProductSheet(productId) {
         <h1 class="sheet-product-title">${product.name}</h1>
 
         <div class="sheet-pricing-block">
-          <div class="sheet-price-main">${formattedPrice}</div>
+          <div style="display:flex; align-items:baseline; gap:0.75rem; flex-wrap:wrap;">
+            <div class="sheet-price-main">${formattedPrice}</div>
+            ${discountPct > 0 ? `<span class="product-price-old">${formattedOriginal}</span><span class="sheet-discount-tag">${discountPct}% OFF</span>` : ""}
+          </div>
+          <div id="sheetVariantStockLabel" class="sheet-stock-status ${isOutOfStock ? "out" : "in"}">
+            ${isOutOfStock ? "Sin stock disponible" : (firstAvailable ? `Stock disponible (${currentSheetSize}): ${firstAvailable.stock} u.` : "En stock")}
+          </div>
           <div class="sheet-installments-pill">
             <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><rect x="1" y="4" width="22" height="16" rx="2" ry="2"></rect><line x1="1" y1="10" x2="23" y2="10"></line></svg>
             <div>

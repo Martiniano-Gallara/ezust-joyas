@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Acceso Administrativo | EZÜST JOYAS</title>
+  <meta name="robots" content="noindex, nofollow">
+  <link rel="icon" type="image/svg+xml" href="assets/logo-symbol.svg">
+  <link rel="stylesheet" href="css/admin.css?v=20261205_ivory_v2">
+</head>
+<body class="admin-login-body">
+  <main class="login-shell">
+    <section class="login-card">
+      <div class="login-brand">
+        <img src="assets/logo-official-gold.png?v=3" alt="EZÜST JOYAS" class="login-logo">
+        <span class="login-eyebrow">Panel Administrativo · Acceso Protegido</span>
+        <h1 class="login-title">Atelier Ezüst Joyas</h1>
+        <p class="login-subtitle">Ingresá con tus credenciales autorizadas para gestionar catálogo, stock, pedidos y estadísticas.</p>
+      </div>
+
+      <form id="loginForm" class="login-form" novalidate>
+        <div class="form-group">
+          <label for="loginEmail">Correo electrónico</label>
+          <input type="email" id="loginEmail" class="form-control" placeholder="admin@ezustjoyas.com" autocomplete="email" required>
+        </div>
+
+        <div class="form-group">
+          <label for="loginPassword">Contraseña</label>
+          <input type="password" id="loginPassword" class="form-control" placeholder="••••••••" autocomplete="current-password" required>
+        </div>
+
+        <div id="loginError" class="login-error" role="alert" style="display: none;"></div>
+
+        <button type="submit" id="loginSubmitBtn" class="btn-primary login-submit-btn">
+          <span>Ingresar al Panel</span>
+        </button>
+      </form>
+
+      <div class="login-footer">
+        <a href="index.html" class="login-back-link">← Volver a la tienda online</a>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    (async function () {
+      try {
+        const res = await fetch("/api/auth/me", { cache: "no-store" });
+        if (res.ok) {
+          window.location.replace("/admin.html");
+          return;
+        }
+      } catch {}
+
+      const form = document.getElementById("loginForm");
+      const errBox = document.getElementById("loginError");
+      const btn = document.getElementById("loginSubmitBtn");
+
+      form.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        errBox.style.display = "none";
+        const email = document.getElementById("loginEmail").value.trim();
+        const password = document.getElementById("loginPassword").value;
+
+        if (!email || !password) {
+          errBox.textContent = "Completá tu correo electrónico y contraseña.";
+          errBox.style.display = "block";
+          return;
+        }
+
+        btn.disabled = true;
+        btn.querySelector("span").textContent = "Verificando...";
+
+        try {
+          const res = await fetch("/api/auth/login", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ email, password })
+          });
+          const data = await res.json();
+          if (!res.ok) {
+            errBox.textContent = data.error || "Credenciales incorrectas.";
+            errBox.style.display = "block";
+            btn.disabled = false;
+            btn.querySelector("span").textContent = "Ingresar al Panel";
+            return;
+          }
+          window.location.replace("/admin.html");
+        } catch {
+          errBox.textContent = "Error de conexión con el servidor.";
+          errBox.style.display = "block";
+          btn.disabled = false;
+          btn.querySelector("span").textContent = "Ingresar al Panel";
+        }
+      });
+    })();
+  </script>
+</body>
+</html>

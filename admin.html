@@ -1,159 +1,125 @@
 <!DOCTYPE html>
 <html lang="es">
-
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>Portal Atelier & Gestión | EZÜST JOYAS</title>
-  
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Panel Administrativo | EZÜST JOYAS</title>
   <meta name="robots" content="noindex, nofollow">
-  <meta name="theme-color" content="#0B0A09">
-  
-  <!-- Favicon -->
+  <meta name="theme-color" content="#FAF8F5">
   <link rel="icon" type="image/svg+xml" href="assets/logo-symbol.svg">
-
-  <!-- Core Stylesheets -->
-  <link rel="stylesheet" href="css/admin.css?v=20261027_v1">
+  <link rel="stylesheet" href="css/admin.css?v=20261205_ivory_v2">
 </head>
-
 <body class="admin-body">
 
-  <!-- Mobile Drawer Overlay -->
-  <div class="admin-modal-backdrop" id="sidebarBackdrop" onclick="toggleSidebar(false)"></div>
+  <div class="sidebar-backdrop" id="sidebarBackdrop" onclick="toggleSidebar(false)"></div>
 
-  <!-- ==========================================================================
-       SIDEBAR NAVIGATION
-       ========================================================================== -->
+  <!-- ======================================================================
+       SIDEBAR NAVIGATION (8 Módulos Principales)
+       ====================================================================== -->
   <aside class="admin-sidebar" id="adminSidebar">
-    
     <div class="sidebar-header">
-      <a href="admin.html" class="brand-link">
-        <img src="assets/logo-symbol.svg" alt="EZÜST" class="brand-symbol">
-        <div class="brand-text-block">
-          <span class="brand-title">EZÜST JOYAS</span>
-          <span class="brand-badge">Portal Atelier</span>
-        </div>
+      <a href="admin.html" class="brand-link brand-link-centered">
+        <img src="assets/logo-official-gold.png?v=3" alt="EZÜST JOYAS" class="brand-logo-gold">
+        <span class="brand-badge">Panel Administrativo</span>
       </a>
-      <button class="topbar-icon-btn" onclick="toggleSidebar(false)" style="display: none;" id="sidebarCloseBtn" aria-label="Cerrar Menú">
-        <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M6 18L18 6M6 6l12 12"/></svg>
-      </button>
     </div>
 
     <nav class="sidebar-nav">
-      
-      <span class="nav-section-title">Principal</span>
-      
-      <a class="nav-item active" data-view="dashboard" onclick="switchView('dashboard')">
+      <span class="nav-section-title">Resumen</span>
+      <a class="nav-item active" data-view="dashboard" data-perm="dashboard.view" onclick="switchView('dashboard')">
         <svg class="nav-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <rect x="3" y="3" width="7" height="9" rx="1"/>
-          <rect x="14" y="3" width="7" height="5" rx="1"/>
-          <rect x="14" y="12" width="7" height="9" rx="1"/>
-          <rect x="3" y="16" width="7" height="5" rx="1"/>
+          <rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/>
+          <rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/>
         </svg>
         <span>Dashboard</span>
       </a>
 
-      <a class="nav-item" data-view="sales" onclick="switchView('sales')">
-        <svg class="nav-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/>
-          <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/>
-        </svg>
-        <span>Ventas & Caja</span>
-      </a>
-
       <span class="nav-section-title">Catálogo & Stock</span>
-
-      <a class="nav-item" data-view="products" onclick="switchView('products')">
+      <a class="nav-item" data-view="products" data-perm="products.view" onclick="switchView('products')">
         <svg class="nav-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/>
           <path d="M16 10a4 4 0 0 1-8 0"/>
         </svg>
-        <span>Productos</span>
+        <span>Productos y Catálogo</span>
       </a>
 
-      <a class="nav-item" data-view="inventory" onclick="switchView('inventory')">
+      <a class="nav-item" data-view="inventory" data-perm="inventory.view" onclick="switchView('inventory')">
         <svg class="nav-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/>
-          <polyline points="3.27 6.96 12 12.01 20.73 6.96"/>
-          <line x1="12" y1="22.08" x2="12" y2="12"/>
+          <polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/>
         </svg>
-        <span>Inventario</span>
+        <span>Inventario y Stock</span>
         <span class="nav-pill-badge" id="navStockAlertBadge">0</span>
       </a>
 
-      <a class="nav-item" data-view="purchases" onclick="switchView('purchases')">
+      <span class="nav-section-title">Operación Comercial</span>
+      <a class="nav-item" data-view="sales" data-perm="orders.view" onclick="switchView('sales')">
         <svg class="nav-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
-          <polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/>
-          <line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/>
+          <circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/>
+          <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/>
         </svg>
-        <span>Compras & Prov.</span>
+        <span>Ventas y Pedidos</span>
       </a>
 
-      <span class="nav-section-title">Gestión & Control</span>
-
-      <a class="nav-item" data-view="finances" onclick="switchView('finances')">
+      <a class="nav-item" data-view="customers" data-perm="customers.view" onclick="switchView('customers')">
         <svg class="nav-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <line x1="12" y1="1" x2="12" y2="23"/>
-          <path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/>
-        </svg>
-        <span>Finanzas</span>
-      </a>
-
-      <a class="nav-item" data-view="customers" onclick="switchView('customers')">
-        <svg class="nav-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/>
-          <circle cx="9" cy="7" r="4"/>
-          <path d="M23 21v-2a4 4 0 0 0-3-3.87"/>
-          <path d="M16 3.13a4 4 0 0 1 0 7.75"/>
+          <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/>
+          <path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>
         </svg>
         <span>Clientes</span>
       </a>
 
-      <a class="nav-item" data-view="reports" onclick="switchView('reports')">
+      <a class="nav-item" data-view="promotions" data-perm="promotions.view" onclick="switchView('promotions')">
         <svg class="nav-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <line x1="18" y1="20" x2="18" y2="10"/>
-          <line x1="12" y1="20" x2="12" y2="4"/>
-          <line x1="6" y1="20" x2="6" y2="14"/>
+          <path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/>
+          <line x1="7" y1="7" x2="7.01" y2="7"/>
         </svg>
-        <span>Reportes & Excel</span>
+        <span>Promociones</span>
       </a>
 
-      <a class="nav-item" data-view="settings" onclick="switchView('settings')">
+      <span class="nav-section-title">Análisis & Sistema</span>
+      <a class="nav-item" data-view="reports" data-perm="reports.view" onclick="switchView('reports')">
+        <svg class="nav-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/>
+        </svg>
+        <span>Estadísticas y Reportes</span>
+      </a>
+
+      <a class="nav-item" data-view="settings" data-perm="settings.view" onclick="switchView('settings')">
         <svg class="nav-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <circle cx="12" cy="12" r="3"/>
-          <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+          <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
         </svg>
         <span>Configuración</span>
       </a>
-
     </nav>
 
     <div class="sidebar-footer">
       <div class="user-mini-card">
-        <div class="user-avatar-circle" id="sidebarAvatar">MG</div>
+        <div class="user-avatar-circle" id="sidebarAvatar">AD</div>
         <div class="user-info">
-          <span class="user-name" id="sidebarUserName">Martín Gallará</span>
-          <span class="user-role-badge" id="sidebarUserRole">Administrador</span>
+          <span class="user-name" id="sidebarUserName">Cargando...</span>
+          <span class="user-role-badge" id="sidebarUserRole">—</span>
         </div>
       </div>
-      <a href="index.html" class="topbar-icon-btn" title="Ir a la Tienda Pública" target="_blank">
-        <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
-      </a>
+      <button type="button" class="topbar-icon-btn" onclick="logoutAdmin()" title="Cerrar Sesión" aria-label="Cerrar Sesión">
+        <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/>
+        </svg>
+      </button>
     </div>
-
   </aside>
 
-  <!-- ==========================================================================
-       MAIN CONTENT WRAPPER
-       ========================================================================== -->
+  <!-- ======================================================================
+       MAIN CONTENT SHELL
+       ====================================================================== -->
   <div class="admin-main-wrapper">
-    
-    <!-- Topbar -->
     <header class="admin-topbar">
       <div class="topbar-left">
         <button class="topbar-toggle-btn" onclick="toggleSidebar(true)" aria-label="Abrir Menú">
-          <svg width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+          <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="18" x2="21" y2="18"/>
+          </svg>
         </button>
         <div class="topbar-breadcrumbs">
           <span>Ezüst Joyas</span>
@@ -163,1361 +129,820 @@
       </div>
 
       <div class="topbar-right">
-        <!-- Cashier Status Indicator -->
-        <div class="cash-status-chip" id="topbarCashChip" onclick="switchView('sales', 'caja')" style="cursor: pointer;" title="Gestionar Caja">
-          <span class="status-dot-pulse"></span>
-          <span id="topbarCashStatusText">Caja Abierta: $93.500</span>
-        </div>
-
-        <!-- POS Quick Action -->
-        <button class="topbar-btn" onclick="switchView('sales', 'pos')">
-          <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-          <span>Nueva Venta (POS)</span>
+        <button class="btn-primary btn-sm" data-perm="orders.write" onclick="openManualOrderModal()">
+          <span>+ Registrar Venta Manual</span>
         </button>
-
-        <!-- View Store Public Link -->
-        <a href="index.html" class="topbar-icon-btn" title="Ver Tienda Online" target="_blank">
-          <svg width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+        <a href="index.html" class="btn-secondary btn-sm" target="_blank" rel="noopener">
+          <span>Ver Tienda Online ↗</span>
         </a>
       </div>
     </header>
 
-    <!-- Content Viewport -->
     <main class="admin-content-area">
 
-      <!-- ====================================================================
-           1. DASHBOARD VIEW
-           ==================================================================== -->
+      <!-- ================================================================
+           1. DASHBOARD
+           ================================================================ -->
       <section class="admin-view active" id="view-dashboard">
-        
         <div class="view-header">
           <div class="view-title-group">
-            <h1>Panel de Control & Ventas</h1>
-            <p>Métricas financieras, rendimiento comercial y stock en tiempo real.</p>
+            <h1>Dashboard Comercial</h1>
+            <p>Resumen de actividad real conectado con la tienda online y ventas manuales.</p>
           </div>
           <div class="view-actions">
-            <button class="btn-secondary" onclick="exportQuickReport()">
-              <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-              <span>Exportar Resumen</span>
-            </button>
-            <button class="btn-primary" onclick="openProductModal()">
-              <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-              <span>Alta de Producto</span>
-            </button>
+            <select id="dashPresetRange" class="filter-select" onchange="applyDashboardPreset(this.value)">
+              <option value="today">Hoy</option>
+              <option value="7">Últimos 7 días</option>
+              <option value="30" selected>Últimos 30 días</option>
+              <option value="month">Mes actual</option>
+              <option value="custom">Personalizado</option>
+            </select>
+            <input type="date" id="dashStartDate" class="filter-input" onchange="loadDashboard()">
+            <input type="date" id="dashEndDate" class="filter-input" onchange="loadDashboard()">
           </div>
         </div>
 
-        <!-- KPI Grid -->
         <div class="kpi-grid">
-          
           <div class="kpi-card">
             <div class="kpi-header">
-              <span class="kpi-label">Ventas de Hoy</span>
-              <div class="kpi-icon-wrap">
-                <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 14 14"/></svg>
-              </div>
+              <span class="kpi-label">Facturación Hoy</span>
+              <div class="kpi-icon-wrap">✦</div>
             </div>
-            <div class="kpi-value" id="kpiTodayRevenue">$0</div>
-            <div class="kpi-footer">
-              <span class="kpi-pill positive" id="kpiTodayCountPill">0 órdenes</span>
-              <span>hoy registradas</span>
-            </div>
+            <div class="kpi-value" id="kpiDailyRevenue">$ 0</div>
+            <div class="kpi-footer"><span class="kpi-pill neutral" id="kpiDailyOrders">0 pedidos hoy</span></div>
           </div>
 
           <div class="kpi-card">
             <div class="kpi-header">
-              <span class="kpi-label">Ingresos Mensuales (30d)</span>
-              <div class="kpi-icon-wrap">
-                <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
-              </div>
+              <span class="kpi-label">Facturación Mensual</span>
+              <div class="kpi-icon-wrap">◈</div>
             </div>
-            <div class="kpi-value" id="kpiMonthlyRevenue">$0</div>
-            <div class="kpi-footer">
-              <span class="kpi-pill positive" id="kpiOrdersCountPill">12 órdenes</span>
-              <span>Ticket prom: <strong id="kpiAvgTicketVal">$0</strong></span>
-            </div>
+            <div class="kpi-value" id="kpiMonthlyRevenue">$ 0</div>
+            <div class="kpi-footer"><span class="kpi-pill neutral" id="kpiMonthlyOrders">0 pedidos en el mes</span></div>
           </div>
 
           <div class="kpi-card">
             <div class="kpi-header">
-              <span class="kpi-label">Ganancia Neta Estimada</span>
-              <div class="kpi-icon-wrap">
-                <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/></svg>
-              </div>
+              <span class="kpi-label">Período & Ticket Promedio</span>
+              <div class="kpi-icon-wrap">◎</div>
             </div>
-            <div class="kpi-value" id="kpiNetProfit">$0</div>
+            <div class="kpi-value" id="kpiPeriodRevenue">$ 0</div>
             <div class="kpi-footer">
-              <span class="kpi-pill positive" id="kpiNetMarginPill">Margen: 45%</span>
-              <span>post egresos operativos</span>
+              <span class="kpi-pill positive" id="kpiPeriodOrders">0 pedidos</span>
+              <span>Ticket: <strong id="kpiAvgTicket">$ 0</strong></span>
             </div>
           </div>
 
-          <div class="kpi-card">
+          <div class="kpi-card" style="cursor:pointer;" onclick="switchView('inventory')">
             <div class="kpi-header">
               <span class="kpi-label">Alertas de Stock</span>
-              <div class="kpi-icon-wrap" style="color: var(--admin-danger); background: var(--admin-danger-bg);">
-                <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
-              </div>
+              <div class="kpi-icon-wrap">!</div>
             </div>
-            <div class="kpi-value" id="kpiLowStockValue">0</div>
+            <div class="kpi-value" id="kpiStockAlerts">0</div>
             <div class="kpi-footer">
-              <span class="kpi-pill negative" id="kpiLowStockPill">Piezas Críticas</span>
-              <a href="#" onclick="switchView('inventory')" style="color: var(--admin-gold); text-decoration: none; margin-left: auto;">Reponer &rarr;</a>
+              <span class="kpi-pill warning" id="kpiLowStockPill">0 bajo</span>
+              <span class="kpi-pill negative" id="kpiOutStockPill">0 agotados</span>
             </div>
           </div>
-
         </div>
 
-        <!-- Interactive Visual Analytics (Charts) -->
-        <div class="charts-grid">
-          
-          <div class="chart-card">
-            <div class="chart-header">
+        <div class="dashboard-split-grid">
+          <div class="admin-card">
+            <div class="card-header">
               <div>
-                <h3 class="chart-title">Evolución de Ventas vs Costos</h3>
-                <p style="font-size: 0.76rem; color: var(--admin-text-muted);">Comparativa diaria de facturación y costo de mercadería vendida</p>
-              </div>
-              <div style="font-size: 0.72rem; color: var(--admin-gold); display: flex; gap: 1rem; align-items: center;">
-                <span style="display: inline-flex; align-items: center; gap: 0.35rem;"><span style="width: 10px; height: 10px; background: #C8A976; border-radius: 2px;"></span> Ingresos</span>
-                <span style="display: inline-flex; align-items: center; gap: 0.35rem;"><span style="width: 10px; height: 10px; background: #E05353; border-radius: 2px;"></span> Costos</span>
+                <h2 class="card-title">Evolución de Ventas</h2>
+                <span class="card-subtitle" id="dashChartSubtitle">Facturación diaria en el período seleccionado</span>
               </div>
             </div>
-            <div class="chart-canvas-wrap" id="salesChartCanvasWrap">
-              <svg id="salesSvgChart" width="100%" height="100%" viewBox="0 0 600 240" preserveAspectRatio="none"></svg>
-            </div>
+            <div id="dashSalesChartContainer" style="min-height: 230px;"></div>
           </div>
 
-          <div class="chart-card">
-            <div class="chart-header">
-              <h3 class="chart-title">Ventas por Categoría</h3>
-              <span style="font-size: 0.72rem; color: var(--admin-text-muted);">Mix de Joyería</span>
+          <div class="admin-card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">Categorías Más Populares</h2>
+                <span class="card-subtitle">Distribución por facturación</span>
+              </div>
             </div>
-            <div class="chart-canvas-wrap" id="categoryChartCanvasWrap" style="display: flex; align-items: center; justify-content: center;">
-              <svg id="categorySvgDonut" width="180" height="180" viewBox="0 0 100 100"></svg>
-            </div>
-            <div id="categoryChartLegend" style="display: flex; justify-content: center; gap: 1rem; font-size: 0.74rem; margin-top: 0.5rem; flex-wrap: wrap;"></div>
-          </div>
-
-        </div>
-
-        <!-- Recent Activity & Operational Low Stock Table -->
-        <div class="table-container">
-          <div class="table-filter-bar">
-            <h3 style="font-family: var(--font-serif); font-size: 1.15rem; color: var(--admin-text-main);">Últimas Ventas Realizadas</h3>
-            <button class="btn-secondary btn-sm" onclick="switchView('sales')">Ver todas las ventas &rarr;</button>
-          </div>
-          <div class="data-table-scroll">
-            <table class="admin-table">
-              <thead>
-                <tr>
-                  <th>Nº Orden</th>
-                  <th>Fecha & Hora</th>
-                  <th>Cliente</th>
-                  <th>Joyas</th>
-                  <th>Medio de Pago</th>
-                  <th>Total</th>
-                  <th>Margen</th>
-                  <th>Acción</th>
-                </tr>
-              </thead>
-              <tbody id="dashboardRecentSalesTbody">
-                <!-- Populated via JS -->
-              </tbody>
-            </table>
+            <div id="dashCategoryChartContainer" style="min-height: 230px;"></div>
           </div>
         </div>
 
-      </section>
-
-      <!-- ====================================================================
-           2. PRODUCTS VIEW
-           ==================================================================== -->
-      <section class="admin-view" id="view-products">
-        
-        <div class="view-header">
-          <div class="view-title-group">
-            <h1>Catálogo de Joyas & Precios</h1>
-            <p>Alta, edición, márgenes comerciales, stock y fotografía de productos.</p>
-          </div>
-          <div class="view-actions">
-            <button class="btn-secondary" onclick="exportProductsToCSV()">
-              <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-              <span>Exportar Catálogo</span>
-            </button>
-            <button class="btn-primary" onclick="openProductModal()">
-              <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-              <span>Nuevo Producto</span>
-            </button>
-          </div>
-        </div>
-
-        <div class="table-container">
-          <div class="table-filter-bar">
-            <div class="search-input-wrap">
-              <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-              <input type="text" id="productsSearchInput" placeholder="Buscar por nombre, SKU, gema o metal..." oninput="filterProductsTable()">
+        <div class="two-col-grid">
+          <div class="admin-card">
+            <div class="card-header">
+              <h2 class="card-title">Productos Más Vendidos y Demandados</h2>
             </div>
-            <div class="filter-select-group">
-              <select class="admin-select" id="productsCategorySelect" onchange="filterProductsTable()">
-                <option value="all">Todas las categorías</option>
-                <option value="anillos">Anillos</option>
-                <option value="aros">Aros</option>
-                <option value="collares">Collares</option>
-                <option value="pulseras">Pulseras</option>
-              </select>
-              <select class="admin-select" id="productsStockFilter" onchange="filterProductsTable()">
-                <option value="all">Todo el stock</option>
-                <option value="low">Stock crítico (≤ 3)</option>
-                <option value="available">Con stock disponible</option>
-                <option value="out">Sin stock (0)</option>
-              </select>
-              <select class="admin-select" id="productsStatusFilter" onchange="filterProductsTable()">
-                <option value="all">Todos los estados</option>
-                <option value="active">Activos en tienda</option>
-                <option value="inactive">Pausados / Inactivos</option>
-              </select>
-            </div>
-          </div>
-
-          <div class="data-table-scroll">
-            <table class="admin-table">
-              <thead>
-                <tr>
-                  <th>Joya & SKU</th>
-                  <th>Categoría</th>
-                  <th>Precio Venta</th>
-                  <th>Costo Taller</th>
-                  <th>Margen %</th>
-                  <th>Stock Actual</th>
-                  <th>Estado</th>
-                  <th style="text-align: right;">Acciones</th>
-                </tr>
-              </thead>
-              <tbody id="productsTableBody">
-                <!-- Populated via JS -->
-              </tbody>
-            </table>
-          </div>
-        </div>
-
-      </section>
-
-      <!-- ====================================================================
-           3. INVENTORY VIEW
-           ==================================================================== -->
-      <section class="admin-view" id="view-inventory">
-        
-        <div class="view-header">
-          <div class="view-title-group">
-            <h1>Control de Inventario & Kardex</h1>
-            <p>Auditoría de stock, entradas por taller, mermas, ajustes y valoración contable.</p>
-          </div>
-          <div class="view-actions">
-            <button class="btn-secondary" onclick="exportInventoryToCSV()">
-              <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-              <span>Exportar Kardex</span>
-            </button>
-            <button class="btn-primary" onclick="openStockAdjustModal()">
-              <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
-              <span>Registrar Ajuste / Entrada</span>
-            </button>
-          </div>
-        </div>
-
-        <!-- Inventory Stats -->
-        <div class="kpi-grid">
-          <div class="kpi-card">
-            <div class="kpi-header"><span class="kpi-label">Unidades en Stock</span></div>
-            <div class="kpi-value" id="invTotalUnits">0 u.</div>
-            <div class="kpi-footer"><span>Total piezas físicas en atelier</span></div>
-          </div>
-          <div class="kpi-card">
-            <div class="kpi-header"><span class="kpi-label">Valuación a Costo</span></div>
-            <div class="kpi-value" id="invCostValuation">$0</div>
-            <div class="kpi-footer"><span>Capital inmovilizado en mercadería</span></div>
-          </div>
-          <div class="kpi-card">
-            <div class="kpi-header"><span class="kpi-label">Valuación a Venta</span></div>
-            <div class="kpi-value" id="invRetailValuation">$0</div>
-            <div class="kpi-footer"><span>Potencial de venta minorista</span></div>
-          </div>
-          <div class="kpi-card">
-            <div class="kpi-header"><span class="kpi-label">Ítems Críticos</span></div>
-            <div class="kpi-value" id="invLowStockCount">0</div>
-            <div class="kpi-footer"><span class="kpi-pill negative">Por debajo del mínimo</span></div>
-          </div>
-        </div>
-
-        <!-- Sub Tabs: Stock Actual vs Historial -->
-        <div style="display: flex; gap: 0.5rem; margin-bottom: 1.5rem;">
-          <button class="btn-secondary active" id="tabBtnStockCurrent" onclick="switchInventorySubTab('current')">Stock Actual por Pieza</button>
-          <button class="btn-secondary" id="tabBtnStockKardex" onclick="switchInventorySubTab('kardex')">Historial de Movimientos (Kardex)</button>
-        </div>
-
-        <!-- Tab 1: Current Stock Table -->
-        <div class="table-container" id="inventoryCurrentContainer">
-          <div class="table-filter-bar">
-            <div class="search-input-wrap">
-              <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-              <input type="text" id="inventorySearchInput" placeholder="Filtrar inventario..." oninput="renderInventoryCurrentTable()">
-            </div>
-            <div class="filter-select-group">
-              <select class="admin-select" id="inventoryStatusSelect" onchange="renderInventoryCurrentTable()">
-                <option value="all">Todos los niveles</option>
-                <option value="critical">Crítico (≤ 2)</option>
-                <option value="warning">Alerta (3)</option>
-                <option value="good">Óptimo (> 3)</option>
-              </select>
-            </div>
-          </div>
-          <div class="data-table-scroll">
-            <table class="admin-table">
-              <thead>
-                <tr>
-                  <th>Joya & SKU</th>
-                  <th>Categoría</th>
-                  <th>Stock Actual</th>
-                  <th>Stock Mínimo</th>
-                  <th>Costo Total Inv.</th>
-                  <th>Estado Stock</th>
-                  <th style="text-align: right;">Ajuste Rápido</th>
-                </tr>
-              </thead>
-              <tbody id="inventoryCurrentTableBody">
-                <!-- Populated via JS -->
-              </tbody>
-            </table>
-          </div>
-        </div>
-
-        <!-- Tab 2: Kardex Table -->
-        <div class="table-container" id="inventoryKardexContainer" style="display: none;">
-          <div class="data-table-scroll">
-            <table class="admin-table">
-              <thead>
-                <tr>
-                  <th>Fecha & Hora</th>
-                  <th>Producto & SKU</th>
-                  <th>Tipo Operación</th>
-                  <th>Variación</th>
-                  <th>Stock Resultante</th>
-                  <th>Motivo / Referencia</th>
-                  <th>Responsable</th>
-                </tr>
-              </thead>
-              <tbody id="inventoryKardexTableBody">
-                <!-- Populated via JS -->
-              </tbody>
-            </table>
-          </div>
-        </div>
-
-      </section>
-
-      <!-- ====================================================================
-           4. SALES & CASHIER (POS) VIEW
-           ==================================================================== -->
-      <section class="admin-view" id="view-sales">
-        
-        <div class="view-header">
-          <div class="view-title-group">
-            <h1>Ventas & Terminal de Cobro</h1>
-            <p>Punto de venta (POS), facturación rápida, comprobantes y arqueo de caja.</p>
-          </div>
-          <div class="view-actions">
-            <button class="btn-secondary" id="salesSubTabPosBtn" onclick="switchSalesSubTab('pos')">Punto de Venta (POS)</button>
-            <button class="btn-secondary" id="salesSubTabOrdersBtn" onclick="switchSalesSubTab('orders')">Historial de Ventas</button>
-            <button class="btn-secondary" id="salesSubTabCashBtn" onclick="switchSalesSubTab('cash')">Arqueo de Caja</button>
-          </div>
-        </div>
-
-        <!-- 4A. POS TERMINAL -->
-        <div id="salesPosContainer">
-          <div class="pos-layout-grid">
-            
-            <!-- Left: Fast Product Selector -->
-            <div class="pos-catalog-panel">
-              <div style="display: flex; gap: 0.8rem; margin-bottom: 1.2rem; flex-wrap: wrap;">
-                <div class="search-input-wrap" style="flex: 1; min-width: 220px;">
-                  <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-                  <input type="text" id="posSearchInput" placeholder="Buscar joya o escanear SKU..." oninput="renderPosCatalog()">
-                </div>
-                <select class="admin-select" id="posCategorySelect" onchange="renderPosCatalog()">
-                  <option value="all">Todas las categorías</option>
-                  <option value="anillos">Anillos</option>
-                  <option value="aros">Aros</option>
-                  <option value="collares">Collares</option>
-                  <option value="pulseras">Pulseras</option>
-                </select>
-              </div>
-
-              <div class="pos-products-grid" id="posProductsGrid">
-                <!-- Rendered dynamically -->
-              </div>
-            </div>
-
-            <!-- Right: POS Active Order & Cashier -->
-            <div class="pos-cart-panel">
-              <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--admin-border-subtle); padding-bottom: 0.8rem;">
-                <h3 style="font-family: var(--font-serif); font-size: 1.3rem; color: var(--admin-text-main);">Orden de Venta</h3>
-                <button class="btn-secondary btn-sm" onclick="clearPosCart()">Vaciar</button>
-              </div>
-
-              <!-- Customer Selector -->
-              <div style="margin-top: 1rem;">
-                <label class="form-label">Cliente</label>
-                <div style="display: flex; gap: 0.5rem;">
-                  <select class="form-control" id="posCustomerSelect">
-                    <option value="">Cliente Mostrador / Ocasional</option>
-                    <!-- Populated from customers DB -->
-                  </select>
-                  <button class="btn-secondary btn-sm" onclick="openCustomerModal()" title="Nuevo Cliente">+</button>
-                </div>
-              </div>
-
-              <!-- Cart Line Items -->
-              <div class="cart-items-list" id="posCartItemsList">
-                <div style="text-align: center; padding: 3rem 1rem; color: var(--admin-text-muted);">
-                  Hacé clic en una joya para agregarla a la orden de venta.
-                </div>
-              </div>
-
-              <!-- Payment Method & Discount -->
-              <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.8rem; margin-bottom: 1rem;">
-                <div>
-                  <label class="form-label">Medio de Pago</label>
-                  <select class="form-control" id="posPaymentMethodSelect" onchange="handlePaymentMethodChange()">
-                    <option value="Efectivo">Efectivo</option>
-                    <option value="Transferencia Bancaria">Transferencia Bancaria</option>
-                    <option value="Tarjeta de Débito">Tarjeta de Débito</option>
-                    <option value="Tarjeta de Crédito (3 cuotas)">Tarjeta de Crédito (3 c.)</option>
-                    <option value="Tarjeta de Crédito (6 cuotas)">Tarjeta de Crédito (6 c.)</option>
-                    <option value="Mercado Pago">Mercado Pago / QR</option>
-                  </select>
-                </div>
-                <div>
-                  <label class="form-label">Descuento ($ ARS)</label>
-                  <input type="number" class="form-control" id="posDiscountInput" value="0" min="0" oninput="updatePosTotals()">
-                </div>
-              </div>
-
-              <!-- Cash Tendered & Change (Only visible if Efectivo) -->
-              <div id="posCashChangeBox" style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.8rem; margin-bottom: 1rem;">
-                <div>
-                  <label class="form-label">Paga Con ($)</label>
-                  <input type="number" class="form-control" id="posCashTenderedInput" placeholder="Monto abonado" oninput="calculatePosChange()">
-                </div>
-                <div>
-                  <label class="form-label">Vuelto a Entregar</label>
-                  <input type="text" class="form-control" id="posCashChangeDisplay" value="$0" readonly style="color: var(--admin-success); font-weight: 700;">
-                </div>
-              </div>
-
-              <!-- Totals Box -->
-              <div class="pos-totals-box">
-                <div class="totals-row">
-                  <span>Subtotal Joyas:</span>
-                  <span id="posSubtotalDisplay">$0</span>
-                </div>
-                <div class="totals-row">
-                  <span>Descuento aplicado:</span>
-                  <span id="posDiscountDisplay" style="color: var(--admin-danger);">- $0</span>
-                </div>
-                <div class="totals-row grand-total">
-                  <span>TOTAL A COBRAR:</span>
-                  <span id="posGrandTotalDisplay">$0</span>
-                </div>
-              </div>
-
-              <!-- Submit Sale Button -->
-              <button class="btn-primary" style="width: 100%; justify-content: center; padding: 0.85rem; font-size: 0.95rem;" onclick="processPosSale()">
-                <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>
-                <span>Cobrar & Emitir Comprobante</span>
-              </button>
-            </div>
-
-          </div>
-        </div>
-
-        <!-- 4B. SALES ORDERS HISTORY -->
-        <div id="salesOrdersContainer" style="display: none;">
-          <div class="table-container">
-            <div class="table-filter-bar">
-              <div class="search-input-wrap">
-                <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-                <input type="text" id="ordersSearchInput" placeholder="Buscar por orden, cliente..." oninput="renderOrdersTable()">
-              </div>
-              <div class="filter-select-group">
-                <select class="admin-select" id="ordersPaymentFilter" onchange="renderOrdersTable()">
-                  <option value="all">Todos los medios de pago</option>
-                  <option value="Efectivo">Efectivo</option>
-                  <option value="Transferencia Bancaria">Transferencia</option>
-                  <option value="Tarjeta">Tarjetas</option>
-                  <option value="Mercado Pago">Mercado Pago</option>
-                </select>
-                <button class="btn-secondary btn-sm" onclick="exportSalesToCSV()">Exportar CSV</button>
-              </div>
-            </div>
-
-            <div class="data-table-scroll">
+            <div class="table-responsive">
               <table class="admin-table">
                 <thead>
-                  <tr>
-                    <th>Nº Orden</th>
-                    <th>Fecha & Hora</th>
-                    <th>Cliente</th>
-                    <th>Artículos</th>
-                    <th>Medio de Pago</th>
-                    <th>Total</th>
-                    <th>Estado</th>
-                    <th style="text-align: right;">Comprobante & Devolución</th>
-                  </tr>
+                  <tr><th>Producto</th><th>Vendidos</th><th>Demanda Total</th><th>Facturación</th></tr>
                 </thead>
-                <tbody id="ordersTableBody">
-                  <!-- Populated via JS -->
-                </tbody>
+                <tbody id="dashTopProductsTbody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="admin-card">
+            <div class="card-header">
+              <h2 class="card-title">Stock Bajo y Productos Agotados</h2>
+              <button class="btn-secondary btn-sm" onclick="switchView('inventory')">Ir a Inventario</button>
+            </div>
+            <div class="table-responsive">
+              <table class="admin-table">
+                <thead>
+                  <tr><th>Variante</th><th>SKU</th><th>Stock</th><th>Mínimo</th></tr>
+                </thead>
+                <tbody id="dashStockAlertsTbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================================================================
+           2. PRODUCTOS Y CATÁLOGO
+           ================================================================ -->
+      <section class="admin-view" id="view-products">
+        <div class="view-header">
+          <div class="view-title-group">
+            <h1>Productos y Catálogo</h1>
+            <p>Gestioná piezas, variantes, precios, descuentos, fotos y publicación en la tienda.</p>
+          </div>
+          <div class="view-actions">
+            <button class="btn-primary" data-perm="products.write" onclick="openProductModal()">+ Nuevo Producto</button>
+          </div>
+        </div>
+
+        <div class="filters-bar">
+          <input type="text" id="prodFilterSearch" class="filter-input" style="flex:1; min-width:200px;" placeholder="Buscar por nombre, SKU o descripción..." oninput="renderProductsTable()">
+          <select id="prodFilterCategory" class="filter-select" onchange="renderProductsTable()">
+            <option value="all">Todas las categorías</option>
+          </select>
+          <select id="prodFilterStatus" class="filter-select" onchange="renderProductsTable()">
+            <option value="all">Todos los estados</option>
+            <option value="published">Publicados</option>
+            <option value="draft">Ocultos / Despublicados</option>
+            <option value="featured">Destacados</option>
+            <option value="new">Novedades</option>
+          </select>
+        </div>
+
+        <div class="admin-card">
+          <div class="table-responsive">
+            <table class="admin-table">
+              <thead>
+                <tr>
+                  <th>Pieza</th>
+                  <th>SKU</th>
+                  <th>Categoría</th>
+                  <th>Precio / Desc.</th>
+                  <th>Variantes & Stock</th>
+                  <th>Etiquetas</th>
+                  <th>Estado</th>
+                  <th style="text-align:right;">Acciones</th>
+                </tr>
+              </thead>
+              <tbody id="productsTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================================================================
+           3. INVENTARIO Y STOCK
+           ================================================================ -->
+      <section class="admin-view" id="view-inventory">
+        <div class="view-header">
+          <div class="view-title-group">
+            <h1>Inventario y Stock</h1>
+            <p>Control de existencias por variante, alertas de stock mínimo e historial de movimientos.</p>
+          </div>
+          <div class="view-actions">
+            <button class="btn-primary" data-perm="inventory.write" onclick="openStockMovementModal()">+ Registrar Movimiento</button>
+          </div>
+        </div>
+
+        <div class="subtabs-row">
+          <button class="subtab-btn active" id="invTabStockBtn" onclick="switchInventoryTab('stock')">Existencias por Variante</button>
+          <button class="subtab-btn" id="invTabMovementsBtn" onclick="switchInventoryTab('movements')">Historial de Movimientos</button>
+        </div>
+
+        <div id="invPanelStock" class="admin-card">
+          <div class="filters-bar" style="border:none; padding:0 0 0.85rem; margin-bottom:0.5rem;">
+            <input type="text" id="invSearchInput" class="filter-input" style="flex:1;" placeholder="Filtrar por producto, SKU o variante..." oninput="renderInventoryTables()">
+            <select id="invAlertFilter" class="filter-select" onchange="renderInventoryTables()">
+              <option value="all">Todo el inventario</option>
+              <option value="low">Stock bajo</option>
+              <option value="out">Agotados</option>
+            </select>
+          </div>
+          <div class="table-responsive">
+            <table class="admin-table">
+              <thead>
+                <tr>
+                  <th>Producto / Variante</th>
+                  <th>SKU</th>
+                  <th>Stock Actual</th>
+                  <th>Stock Mínimo</th>
+                  <th>Estado</th>
+                  <th style="text-align:right;">Acciones Rápidas</th>
+                </tr>
+              </thead>
+              <tbody id="inventoryVariantsTbody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div id="invPanelMovements" class="admin-card" style="display:none;">
+          <div class="table-responsive">
+            <table class="admin-table">
+              <thead>
+                <tr>
+                  <th>Fecha</th>
+                  <th>Tipo</th>
+                  <th>Producto / Variante</th>
+                  <th>SKU</th>
+                  <th>Cantidad</th>
+                  <th>Stock Anterior → Nuevo</th>
+                  <th>Motivo</th>
+                  <th>Usuario</th>
+                </tr>
+              </thead>
+              <tbody id="inventoryMovementsTbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================================================================
+           4. VENTAS Y PEDIDOS
+           ================================================================ -->
+      <section class="admin-view" id="view-sales">
+        <div class="view-header">
+          <div class="view-title-group">
+            <h1>Ventas y Pedidos</h1>
+            <p>Pedidos de la tienda online, ventas por WhatsApp o presenciales, estados, cancelaciones y devoluciones.</p>
+          </div>
+          <div class="view-actions">
+            <button class="btn-primary" data-perm="orders.write" onclick="openManualOrderModal()">+ Nueva Venta Manual</button>
+          </div>
+        </div>
+
+        <div class="filters-bar">
+          <input type="text" id="ordersSearchInput" class="filter-input" style="flex:1; min-width:190px;" placeholder="Buscar por N° pedido, cliente o teléfono..." oninput="loadOrders()">
+          <select id="ordersChannelFilter" class="filter-select" onchange="loadOrders()">
+            <option value="all">Todos los canales</option>
+            <option value="tienda_online">Tienda Online</option>
+            <option value="whatsapp">WhatsApp</option>
+            <option value="presencial">Presencial</option>
+          </select>
+          <select id="ordersStatusFilter" class="filter-select" onchange="loadOrders()">
+            <option value="all">Todos los estados</option>
+            <option value="pendiente">Pendiente</option>
+            <option value="confirmado">Confirmado</option>
+            <option value="preparando">Preparando</option>
+            <option value="enviado">Enviado</option>
+            <option value="entregado">Entregado</option>
+            <option value="cancelado">Cancelado</option>
+            <option value="devuelto">Devuelto</option>
+          </select>
+          <select id="ordersPaymentFilter" class="filter-select" onchange="loadOrders()">
+            <option value="all">Todo estado de pago</option>
+            <option value="pendiente">Pago Pendiente</option>
+            <option value="pagado">Pagado</option>
+            <option value="reembolsado">Reembolsado</option>
+            <option value="fallido">Fallido</option>
+          </select>
+        </div>
+
+        <div class="admin-card">
+          <div class="table-responsive">
+            <table class="admin-table">
+              <thead>
+                <tr>
+                  <th>Pedido</th>
+                  <th>Fecha</th>
+                  <th>Canal</th>
+                  <th>Cliente</th>
+                  <th>Ítems</th>
+                  <th>Total</th>
+                  <th>Pago</th>
+                  <th>Estado Pedido</th>
+                  <th style="text-align:right;">Detalle</th>
+                </tr>
+              </thead>
+              <tbody id="ordersTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================================================================
+           5. CLIENTES
+           ================================================================ -->
+      <section class="admin-view" id="view-customers">
+        <div class="view-header">
+          <div class="view-title-group">
+            <h1>Clientes</h1>
+            <p>Base unificada con historial real de compras, recurrencia y datos de contacto.</p>
+          </div>
+          <div class="view-actions">
+            <button class="btn-primary" data-perm="customers.write" onclick="openCustomerModal()">+ Nuevo Cliente</button>
+          </div>
+        </div>
+
+        <div class="filters-bar">
+          <input type="text" id="custSearchInput" class="filter-input" style="flex:1;" placeholder="Buscar por nombre, email, teléfono o ciudad..." oninput="loadCustomers()">
+          <select id="custTypeFilter" class="filter-select" onchange="loadCustomers()">
+            <option value="all">Todos los clientes</option>
+            <option value="recurrent">Recurrentes (2+ pedidos)</option>
+            <option value="new">Nuevos (0-1 pedido)</option>
+          </select>
+        </div>
+
+        <div class="admin-card">
+          <div class="table-responsive">
+            <table class="admin-table">
+              <thead>
+                <tr>
+                  <th>Cliente</th>
+                  <th>Contacto</th>
+                  <th>Ciudad</th>
+                  <th>Pedidos</th>
+                  <th>Total Gastado</th>
+                  <th>Clasificación</th>
+                  <th style="text-align:right;">Acciones</th>
+                </tr>
+              </thead>
+              <tbody id="customersTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================================================================
+           6. ESTADÍSTICAS Y REPORTES
+           ================================================================ -->
+      <section class="admin-view" id="view-reports">
+        <div class="view-header">
+          <div class="view-title-group">
+            <h1>Estadísticas y Reportes</h1>
+            <p>Comparación entre períodos, evolución, categorías, recurrencia y exportación CSV.</p>
+          </div>
+          <div class="view-actions">
+            <input type="date" id="repStartDate" class="filter-input" onchange="loadReports()">
+            <input type="date" id="repEndDate" class="filter-input" onchange="loadReports()">
+            <button class="btn-secondary" onclick="exportReportCsv('sales')">Exportar Ventas CSV</button>
+            <button class="btn-secondary" onclick="exportReportCsv('inventory')">Exportar Stock CSV</button>
+            <button class="btn-secondary" onclick="exportReportCsv('customers')">Exportar Clientes CSV</button>
+          </div>
+        </div>
+
+        <div class="kpi-grid">
+          <div class="kpi-card">
+            <div class="kpi-header"><span class="kpi-label">Facturación Período</span></div>
+            <div class="kpi-value" id="repRevenueVal">$ 0</div>
+            <div class="kpi-footer"><span class="kpi-pill neutral" id="repRevenueDelta">0% vs período anterior</span></div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-header"><span class="kpi-label">Pedidos en Período</span></div>
+            <div class="kpi-value" id="repOrdersVal">0</div>
+            <div class="kpi-footer"><span class="kpi-pill neutral" id="repOrdersDelta">0% vs período anterior</span></div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-header"><span class="kpi-label">Ticket Promedio</span></div>
+            <div class="kpi-value" id="repTicketVal">$ 0</div>
+            <div class="kpi-footer"><span class="kpi-pill neutral" id="repTicketDelta">0% vs período anterior</span></div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-header"><span class="kpi-label">Clientes Nuevos / Recurrentes</span></div>
+            <div class="kpi-value" id="repCustomersMix">0 / 0</div>
+            <div class="kpi-footer"><span class="kpi-pill neutral">En el rango consultado</span></div>
+          </div>
+        </div>
+
+        <div class="dashboard-split-grid">
+          <div class="admin-card">
+            <div class="card-header"><h2 class="card-title">Evolución de Facturación</h2></div>
+            <div id="repEvolutionChart" style="min-height: 230px;"></div>
+          </div>
+          <div class="admin-card">
+            <div class="card-header"><h2 class="card-title">Categorías Populares</h2></div>
+            <div class="table-responsive">
+              <table class="admin-table">
+                <thead><tr><th>Categoría</th><th>Unidades</th><th>Facturación</th></tr></thead>
+                <tbody id="repCategoriesTbody"></tbody>
               </table>
             </div>
           </div>
         </div>
 
-        <!-- 4C. CASH REGISTER (ARQUEO DE CAJA) -->
-        <div id="salesCashContainer" style="display: none;">
-          <div class="kpi-grid">
-            <div class="kpi-card">
-              <div class="kpi-header"><span class="kpi-label">Estado de Caja</span></div>
-              <div class="kpi-value" id="cashStatusDisplay">Abierta</div>
-              <div class="kpi-footer"><span id="cashOpenedAtDisplay">Abierta a las 09:00 hs</span></div>
-            </div>
-            <div class="kpi-card">
-              <div class="kpi-header"><span class="kpi-label">Fondo Inicial en Efectivo</span></div>
-              <div class="kpi-value" id="cashInitialDisplay">$45.000</div>
-              <div class="kpi-footer"><span>Saldo base de cambio</span></div>
-            </div>
-            <div class="kpi-card">
-              <div class="kpi-header"><span class="kpi-label">Efectivo en Caja Teórico</span></div>
-              <div class="kpi-value" id="cashCurrentDisplay">$93.500</div>
-              <div class="kpi-footer"><span class="kpi-pill positive">Fondo + Ventas en efectivo</span></div>
-            </div>
-          </div>
-
-          <div style="background: var(--admin-bg-card); border: 1px solid var(--admin-border-subtle); border-radius: var(--radius-md); padding: 1.8rem; margin-top: 1rem;">
-            <h3 style="font-family: var(--font-serif); font-size: 1.3rem; color: var(--admin-text-main); margin-bottom: 0.6rem;">Arqueo y Cierre Diario</h3>
-            <p style="color: var(--admin-text-muted); font-size: 0.85rem; margin-bottom: 1.5rem;">Ingresá el conteo físico de billetes en gaveta para validar diferencias antes del cierre.</p>
-            
-            <div style="max-width: 450px; display: flex; flex-direction: column; gap: 1rem;">
-              <div>
-                <label class="form-label">Efectivo Físico Contado ($ ARS)</label>
-                <input type="number" class="form-control" id="cashPhysicalCountInput" placeholder="Total billetes en caja" oninput="calculateCashDifference()">
-              </div>
-              <div id="cashDiffAlertBox" style="font-size: 0.85rem; font-weight: 600; padding: 0.6rem 0.9rem; border-radius: var(--radius-sm); display: none;"></div>
-              <div>
-                <label class="form-label">Observaciones del Cierre</label>
-                <textarea class="form-control" id="cashClosingNotesInput" placeholder="Detalles de arqueo, retiro de cambio, etc."></textarea>
-              </div>
-              <div style="display: flex; gap: 0.8rem; margin-top: 0.5rem;">
-                <button class="btn-primary" onclick="submitCloseCashRegister()">Confirmar Cierre de Caja</button>
-                <button class="btn-secondary" onclick="openReopenCashModal()">Apertura / Nuevo Fondo</button>
-              </div>
-            </div>
+        <div class="admin-card">
+          <div class="card-header"><h2 class="card-title">Productos Más Vendidos del Período</h2></div>
+          <div class="table-responsive">
+            <table class="admin-table">
+              <thead><tr><th>Producto</th><th>SKU</th><th>Unidades</th><th>Facturación</th></tr></thead>
+              <tbody id="repTopProductsTbody"></tbody>
+            </table>
           </div>
         </div>
-
       </section>
 
-      <!-- ====================================================================
-           5. PURCHASES & SUPPLIERS VIEW
-           ==================================================================== -->
-      <section class="admin-view" id="view-purchases">
-        
+      <!-- ================================================================
+           7. PROMOCIONES
+           ================================================================ -->
+      <section class="admin-view" id="view-promotions">
         <div class="view-header">
           <div class="view-title-group">
-            <h1>Compras & Proveedores de Joyería</h1>
-            <p>Registro de órdenes a taller, ingreso de metales nobles y catálogo de artesanos.</p>
+            <h1>Promociones y Destacados</h1>
+            <p>Cupones promocionales, ofertas por producto o categoría, vigencias y piezas destacadas.</p>
           </div>
           <div class="view-actions">
-            <button class="btn-secondary" onclick="openSupplierModal()">
-              <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><line x1="20" y1="8" x2="20" y2="14"/><line x1="23" y1="11" x2="17" y2="11"/></svg>
-              <span>Nuevo Proveedor</span>
-            </button>
-            <button class="btn-primary" onclick="openPurchaseModal()">
-              <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-              <span>Registrar Compra / Remito</span>
-            </button>
+            <button class="btn-primary" data-perm="promotions.write" onclick="openPromoModal()">+ Nueva Promoción / Cupón</button>
           </div>
         </div>
 
-        <div class="table-container">
-          <div class="table-filter-bar">
-            <h3 style="font-family: var(--font-serif); font-size: 1.15rem; color: var(--admin-text-main);">Proveedores & Talleres Asociados</h3>
-          </div>
-          <div class="data-table-scroll">
+        <div class="admin-card" style="margin-bottom:1.25rem;">
+          <div class="card-header"><h2 class="card-title">Descuentos y Cupones Activos / Programados</h2></div>
+          <div class="table-responsive">
             <table class="admin-table">
               <thead>
                 <tr>
-                  <th>Proveedor / Taller</th>
-                  <th>Contacto</th>
-                  <th>Teléfono</th>
-                  <th>Especialidad</th>
-                  <th>Localidad</th>
-                  <th style="text-align: right;">Acciones</th>
+                  <th>Nombre</th>
+                  <th>Tipo y Valor</th>
+                  <th>Alcance</th>
+                  <th>Cupón</th>
+                  <th>Vigencia</th>
+                  <th>Usos</th>
+                  <th>Estado</th>
+                  <th style="text-align:right;">Acciones</th>
                 </tr>
               </thead>
-              <tbody id="suppliersTableBody">
-                <!-- Populated via JS -->
-              </tbody>
+              <tbody id="promotionsTableBody"></tbody>
             </table>
           </div>
         </div>
 
-        <!-- Purchases History Table -->
-        <div class="table-container" style="margin-top: 2rem;">
-          <div class="table-filter-bar">
-            <h3 style="font-family: var(--font-serif); font-size: 1.15rem; color: var(--admin-text-main);">Historial de Compras & Recepción de Mercadería</h3>
-          </div>
-          <div class="data-table-scroll">
-            <table class="admin-table">
-              <thead>
-                <tr>
-                  <th>Nº Remito / Factura</th>
-                  <th>Fecha</th>
-                  <th>Proveedor</th>
-                  <th>Ítems Recibidos</th>
-                  <th>Monto Total Costo</th>
-                  <th>Estado Stock</th>
-                  <th>Registró</th>
-                </tr>
-              </thead>
-              <tbody id="purchasesTableBody">
-                <!-- Populated via JS -->
-              </tbody>
-            </table>
-          </div>
-        </div>
-
-      </section>
-
-      <!-- ====================================================================
-           6. FINANCES & CASH FLOW VIEW
-           ==================================================================== -->
-      <section class="admin-view" id="view-finances">
-        
-        <div class="view-header">
-          <div class="view-title-group">
-            <h1>Finanzas & Estado de Resultados</h1>
-            <p>Ingresos brutos, costo de mercadería, gastos operativos y flujo de caja.</p>
-          </div>
-          <div class="view-actions">
-            <button class="btn-secondary" onclick="exportFinancesToCSV()">
-              <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-              <span>Exportar Balance</span>
-            </button>
-            <button class="btn-primary" onclick="openExpenseModal()">
-              <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-              <span>Registrar Gasto Operativo</span>
-            </button>
-          </div>
-        </div>
-
-        <!-- Profit & Loss Summary Cards -->
-        <div class="kpi-grid">
-          <div class="kpi-card">
-            <div class="kpi-header"><span class="kpi-label">Ingresos Totales (30d)</span></div>
-            <div class="kpi-value" id="finTotalRevenue">$0</div>
-            <div class="kpi-footer"><span>Ventas cobradas del mes</span></div>
-          </div>
-          <div class="kpi-card">
-            <div class="kpi-header"><span class="kpi-label">Costo de Mercadería (CMV)</span></div>
-            <div class="kpi-value" id="finTotalCOGS" style="color: var(--admin-danger);">$0</div>
-            <div class="kpi-footer"><span>Costo directo de piezas vendidas</span></div>
-          </div>
-          <div class="kpi-card">
-            <div class="kpi-header"><span class="kpi-label">Margen Bruto</span></div>
-            <div class="kpi-value" id="finGrossProfit">$0</div>
-            <div class="kpi-footer"><span class="kpi-pill positive" id="finGrossMarginPercent">58%</span><span>sobre ventas</span></div>
-          </div>
-          <div class="kpi-card">
-            <div class="kpi-header"><span class="kpi-label">Gastos Operativos</span></div>
-            <div class="kpi-value" id="finOperatingExpenses" style="color: var(--admin-warning);">$0</div>
-            <div class="kpi-footer"><span>Packaging, alquiler, envíos</span></div>
-          </div>
-        </div>
-
-        <!-- Net Profit Highlight Banner -->
-        <div style="background: linear-gradient(135deg, rgba(200, 169, 118, 0.12) 0%, rgba(20, 18, 16, 0.8) 100%); border: 1px solid var(--admin-border); border-radius: var(--radius-md); padding: 1.6rem 2rem; display: flex; justify-content: space-between; align-items: center; margin-bottom: 2rem; flex-wrap: wrap; gap: 1rem;">
-          <div>
-            <span style="font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.18em; color: var(--admin-gold);">Rentabilidad Neta Mensual</span>
-            <div style="font-family: var(--font-display); font-size: 2.2rem; font-weight: 700; color: #FFFFFF;" id="finNetProfitBig">$0</div>
-            <p style="font-size: 0.8rem; color: var(--admin-text-muted);">Ganancia líquida final descontando CMV y todos los gastos fijos del mes.</p>
-          </div>
-          <div style="text-align: right;">
-            <span style="font-size: 0.72rem; color: var(--admin-text-muted); text-transform: uppercase;">Margen Neto Final</span>
-            <div style="font-family: var(--font-display); font-size: 1.8rem; font-weight: 700; color: var(--admin-success);" id="finNetMarginPercent">0%</div>
-          </div>
-        </div>
-
-        <!-- Operational Expenses Table -->
-        <div class="table-container">
-          <div class="table-filter-bar">
-            <h3 style="font-family: var(--font-serif); font-size: 1.15rem; color: var(--admin-text-main);">Registro de Egresos Operativos</h3>
-          </div>
-          <div class="data-table-scroll">
-            <table class="admin-table">
-              <thead>
-                <tr>
-                  <th>Fecha</th>
-                  <th>Categoría</th>
-                  <th>Concepto / Detalle</th>
-                  <th>Destinatario / Proveedor</th>
-                  <th>Medio de Pago</th>
-                  <th>Monto ($ ARS)</th>
-                  <th style="text-align: right;">Acciones</th>
-                </tr>
-              </thead>
-              <tbody id="expensesTableBody">
-                <!-- Populated via JS -->
-              </tbody>
-            </table>
-          </div>
-        </div>
-
-      </section>
-
-      <!-- ====================================================================
-           7. CUSTOMERS VIEW
-           ==================================================================== -->
-      <section class="admin-view" id="view-customers">
-        
-        <div class="view-header">
-          <div class="view-title-group">
-            <h1>Directorio de Clientes & CRM</h1>
-            <p>Historial de compras, valor acumulado (LTV) y contacto directo por WhatsApp.</p>
-          </div>
-          <div class="view-actions">
-            <button class="btn-primary" onclick="openCustomerModal()">
-              <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><line x1="20" y1="8" x2="20" y2="14"/><line x1="23" y1="11" x2="17" y2="11"/></svg>
-              <span>Nuevo Cliente</span>
-            </button>
-          </div>
-        </div>
-
-        <div class="table-container">
-          <div class="table-filter-bar">
-            <div class="search-input-wrap">
-              <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-              <input type="text" id="customersSearchInput" placeholder="Buscar por nombre, teléfono, email..." oninput="renderCustomersTable()">
-            </div>
-            <div class="filter-select-group">
-              <select class="admin-select" id="customersTierFilter" onchange="renderCustomersTable()">
-                <option value="all">Todos los niveles</option>
-                <option value="VIP Platino">VIP Platino</option>
-                <option value="Frecuente Oro">Frecuente Oro</option>
-                <option value="Cliente Frecuente">Cliente Frecuente</option>
-                <option value="Cliente Nuevo">Cliente Nuevo</option>
-              </select>
-            </div>
-          </div>
-
-          <div class="data-table-scroll">
-            <table class="admin-table">
-              <thead>
-                <tr>
-                  <th>Cliente</th>
-                  <th>Contacto & WhatsApp</th>
-                  <th>Ubicación</th>
-                  <th>Nivel Cliente</th>
-                  <th>Compras</th>
-                  <th>Total Gastado (LTV)</th>
-                  <th>Última Compra</th>
-                  <th style="text-align: right;">Acciones</th>
-                </tr>
-              </thead>
-              <tbody id="customersTableBody">
-                <!-- Populated via JS -->
-              </tbody>
-            </table>
-          </div>
-        </div>
-
-      </section>
-
-      <!-- ====================================================================
-           8. REPORTS & EXPORTS VIEW
-           ==================================================================== -->
-      <section class="admin-view" id="view-reports">
-        
-        <div class="view-header">
-          <div class="view-title-group">
-            <h1>Reportes Comerciales & Exportación</h1>
-            <p>Generación de planillas compatibles con Excel y CSV con filtros avanzados.</p>
-          </div>
-        </div>
-
-        <!-- Filter Controls -->
-        <div class="table-container" style="padding: 1.5rem; margin-bottom: 2rem;">
-          <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1rem; align-items: flex-end;">
+        <div class="admin-card">
+          <div class="card-header">
             <div>
-              <label class="form-label">Período de Análisis</label>
-              <select class="form-control" id="reportsPeriodSelect" onchange="updateReportsMetrics()">
-                <option value="today">Ventas de Hoy</option>
-                <option value="7">Últimos 7 días</option>
-                <option value="30" selected>Últimos 30 días</option>
-                <option value="90">Últimos 3 meses</option>
-                <option value="all">Histórico Completo</option>
-              </select>
-            </div>
-            <div>
-              <label class="form-label">Filtrar por Categoría</label>
-              <select class="form-control" id="reportsCategorySelect" onchange="updateReportsMetrics()">
-                <option value="all">Todas las categorías</option>
-                <option value="anillos">Anillos</option>
-                <option value="aros">Aros</option>
-                <option value="collares">Collares</option>
-                <option value="pulseras">Pulseras</option>
-              </select>
-            </div>
-            <div>
-              <label class="form-label">Medio de Pago</label>
-              <select class="form-control" id="reportsPaymentSelect" onchange="updateReportsMetrics()">
-                <option value="all">Todos los medios</option>
-                <option value="Efectivo">Efectivo</option>
-                <option value="Transferencia Bancaria">Transferencia</option>
-                <option value="Tarjeta">Tarjetas</option>
-                <option value="Mercado Pago">Mercado Pago</option>
-              </select>
+              <h2 class="card-title">Gestión Rápida de Productos Destacados y Novedades</h2>
+              <span class="card-subtitle">Activá o desactivá qué piezas se destacan en el inicio y catálogo.</span>
             </div>
           </div>
-        </div>
-
-        <!-- Dynamic Metrics for Filter -->
-        <div class="kpi-grid">
-          <div class="kpi-card">
-            <div class="kpi-header"><span class="kpi-label">Ventas Filtradas</span></div>
-            <div class="kpi-value" id="repFilteredRevenue">$0</div>
-            <div class="kpi-footer"><span id="repFilteredOrdersCount">0 órdenes en el período</span></div>
-          </div>
-          <div class="kpi-card">
-            <div class="kpi-header"><span class="kpi-label">Piezas Vendidas</span></div>
-            <div class="kpi-value" id="repFilteredUnits">0 u.</div>
-            <div class="kpi-footer"><span>Total de joyas entregadas</span></div>
-          </div>
-          <div class="kpi-card">
-            <div class="kpi-header"><span class="kpi-label">Ticket Promedio</span></div>
-            <div class="kpi-value" id="repFilteredAvgTicket">$0</div>
-            <div class="kpi-footer"><span>Gasto medio por venta</span></div>
-          </div>
-          <div class="kpi-card">
-            <div class="kpi-header"><span class="kpi-label">Margen Bruto Filtrado</span></div>
-            <div class="kpi-value" id="repFilteredMargin">$0</div>
-            <div class="kpi-footer"><span class="kpi-pill positive" id="repFilteredMarginPercent">0%</span></div>
+          <div class="table-responsive">
+            <table class="admin-table">
+              <thead>
+                <tr><th>Producto</th><th>Categoría</th><th>Precio</th><th>Destacado</th><th>Novedad</th></tr>
+              </thead>
+              <tbody id="promoFeaturedProductsTbody"></tbody>
+            </table>
           </div>
         </div>
-
-        <!-- Export Cards Grid -->
-        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 1.5rem; margin-top: 2rem;">
-          
-          <div class="chart-card">
-            <h3 class="chart-title" style="margin-bottom: 0.5rem;">Libro de Ventas Completo</h3>
-            <p style="font-size: 0.8rem; color: var(--admin-text-muted); margin-bottom: 1.2rem;">Exporta cada venta detallada con fecha, cliente, artículos, precios, costos, medios de pago y utilidades.</p>
-            <button class="btn-primary" style="width: 100%; justify-content: center;" onclick="exportSalesToCSV()">
-              <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-              <span>Descargar Ventas en Excel / CSV</span>
-            </button>
-          </div>
-
-          <div class="chart-card">
-            <h3 class="chart-title" style="margin-bottom: 0.5rem;">Inventario Físico & Valuación</h3>
-            <p style="font-size: 0.8rem; color: var(--admin-text-muted); margin-bottom: 1.2rem;">Exporta el listado íntegro de joyas con SKU, stock actual, costo taller, precio minorista y margen de ganancia.</p>
-            <button class="btn-secondary" style="width: 100%; justify-content: center;" onclick="exportInventoryToCSV()">
-              <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-              <span>Descargar Inventario en Excel / CSV</span>
-            </button>
-          </div>
-
-          <div class="chart-card">
-            <h3 class="chart-title" style="margin-bottom: 0.5rem;">Balance Financiero & Gastos</h3>
-            <p style="font-size: 0.8rem; color: var(--admin-text-muted); margin-bottom: 1.2rem;">Exporta el resumen financiero del período con desglose de ingresos, CMV, egresos operativos y resultado neto.</p>
-            <button class="btn-secondary" style="width: 100%; justify-content: center;" onclick="exportFinancesToCSV()">
-              <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-              <span>Descargar Finanzas en Excel / CSV</span>
-            </button>
-          </div>
-
-        </div>
-
       </section>
 
-      <!-- ====================================================================
-           9. SETTINGS & SECURITY VIEW
-           ==================================================================== -->
+      <!-- ================================================================
+           8. CONFIGURACIÓN
+           ================================================================ -->
       <section class="admin-view" id="view-settings">
-        
         <div class="view-header">
           <div class="view-title-group">
-            <h1>Configuración, Seguridad & Auditoría</h1>
-            <p>Roles de usuario, parámetros de comprobante y respaldo integral de datos.</p>
+            <h1>Configuración del Sistema</h1>
+            <p>Tienda, monedas, métodos de pago y envío, categorías, usuarios, permisos y auditoría.</p>
           </div>
         </div>
 
-        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 1.75rem;">
-          
-          <!-- Store Parameters -->
-          <div class="table-container" style="padding: 1.8rem;">
-            <h3 style="font-family: var(--font-serif); font-size: 1.25rem; color: var(--admin-text-main); margin-bottom: 1.2rem;">Datos del Atelier</h3>
-            <form id="settingsForm" onsubmit="saveStoreSettings(event)">
-              <div style="display: flex; flex-direction: column; gap: 1rem;">
-                <div>
-                  <label class="form-label">Nombre Comercial</label>
-                  <input type="text" class="form-control" id="cfgStoreName" value="EZÜST JOYAS">
-                </div>
-                <div>
-                  <label class="form-label">Subtítulo / Especialidad</label>
-                  <input type="text" class="form-control" id="cfgSubtitle" value="Atelier de Joyas en Plata 925 & Oro 18K">
-                </div>
-                <div>
-                  <label class="form-label">CUIT / Identificación Fiscal</label>
-                  <input type="text" class="form-control" id="cfgCuit" value="27-39281742-4">
-                </div>
-                <div>
-                  <label class="form-label">Dirección Showroom</label>
-                  <input type="text" class="form-control" id="cfgAddress" value="Mariano Moreno 450, Arroyito, Córdoba">
-                </div>
-                <div>
-                  <label class="form-label">Teléfono / WhatsApp de Contacto</label>
-                  <input type="text" class="form-control" id="cfgPhone" value="+54 9 3576 41-5867">
-                </div>
-                <div>
-                  <label class="form-label">Texto Pie de Comprobante / Ticket</label>
-                  <textarea class="form-control" id="cfgReceiptFooter">¡Gracias por elegir Ezüst Joyas! Cada pieza cuenta una historia única. Garantía de autenticidad en Plata 925 y Oro 18K.</textarea>
-                </div>
-                <button type="submit" class="btn-primary" style="margin-top: 0.5rem; justify-content: center;">Guardar Cambios</button>
-              </div>
-            </form>
-          </div>
+        <div class="subtabs-row">
+          <button class="subtab-btn active" data-cfg-tab="general" onclick="switchSettingsTab('general')">Tienda & Moneda</button>
+          <button class="subtab-btn" data-cfg-tab="methods" onclick="switchSettingsTab('methods')">Pagos & Envíos</button>
+          <button class="subtab-btn" data-cfg-tab="categories" onclick="switchSettingsTab('categories')">Categorías</button>
+          <button class="subtab-btn" data-cfg-tab="users" data-perm="settings.write" onclick="switchSettingsTab('users')">Usuarios & Permisos</button>
+          <button class="subtab-btn" data-cfg-tab="audit" onclick="switchSettingsTab('audit')">Registro de Auditoría</button>
+        </div>
 
-          <!-- Roles, User Session & Database Backup -->
-          <div style="display: flex; flex-direction: column; gap: 1.75rem;">
-            
-            <!-- User Session Switcher -->
-            <div class="table-container" style="padding: 1.8rem;">
-              <h3 style="font-family: var(--font-serif); font-size: 1.25rem; color: var(--admin-text-main); margin-bottom: 0.5rem;">Perfil & Rol Activo</h3>
-              <p style="font-size: 0.8rem; color: var(--admin-text-muted); margin-bottom: 1rem;">Simula diferentes permisos de usuario en el panel.</p>
-              
-              <div style="display: flex; flex-direction: column; gap: 0.8rem;">
-                <label class="form-label">Cambiar Perfil Activo</label>
-                <select class="form-control" id="sessionRoleSelect" onchange="handleSessionRoleChange(this.value)">
-                  <option value="Administrador">Martín Gallará (Administrador - Acceso Total)</option>
-                  <option value="Vendedora">Valeria (Vendedora - POS, Catálogo y Clientes)</option>
-                  <option value="Contador">Estudio Contable (Contador - Finanzas y Reportes)</option>
+        <!-- General & Currencies -->
+        <div id="cfgPanel-general" class="admin-card">
+          <form id="settingsGeneralForm" onsubmit="saveGeneralSettings(event)">
+            <div class="form-grid-2">
+              <div class="form-group"><label>Nombre de la Tienda</label><input id="cfgStoreName" class="form-control" required></div>
+              <div class="form-group"><label>Subtítulo / Slogan</label><input id="cfgSubtitle" class="form-control"></div>
+              <div class="form-group"><label>Dirección Atelier</label><input id="cfgAddress" class="form-control"></div>
+              <div class="form-group"><label>Teléfono / WhatsApp visible</label><input id="cfgPhone" class="form-control"></div>
+              <div class="form-group"><label>WhatsApp Checkout (solo dígitos c/ código país)</label><input id="cfgWhatsapp" class="form-control"></div>
+              <div class="form-group"><label>Email de Contacto</label><input id="cfgEmail" class="form-control"></div>
+              <div class="form-group"><label>Instagram</label><input id="cfgInstagram" class="form-control"></div>
+              <div class="form-group"><label>CUIT / Datos Fiscales</label><input id="cfgCuit" class="form-control"></div>
+              <div class="form-group">
+                <label>Moneda Principal</label>
+                <select id="cfgDefaultCurrency" class="form-control">
+                  <option value="ARS">ARS (Peso Argentino)</option>
+                  <option value="USD">USD (Dólar)</option>
+                  <option value="EUR">EUR (Euro)</option>
                 </select>
               </div>
+              <div class="form-group"><label>Umbral Stock Bajo por defecto</label><input type="number" min="0" id="cfgLowStockThreshold" class="form-control"></div>
             </div>
 
-            <!-- Database Backup & Restore -->
-            <div class="table-container" style="padding: 1.8rem;">
-              <h3 style="font-family: var(--font-serif); font-size: 1.25rem; color: var(--admin-text-main); margin-bottom: 0.5rem;">Respaldo de Base de Datos</h3>
-              <p style="font-size: 0.8rem; color: var(--admin-text-muted); margin-bottom: 1.2rem;">Descarga un archivo JSON con todos los productos, ventas, clientes e inventario.</p>
-              
-              <div style="display: flex; flex-direction: column; gap: 0.8rem;">
-                <button class="btn-secondary" style="justify-content: center;" onclick="downloadDatabaseBackup()">
-                  <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-                  <span>Exportar Copia de Seguridad (JSON)</span>
-                </button>
-
-                <div style="position: relative;">
-                  <button class="btn-secondary" style="width: 100%; justify-content: center;" onclick="document.getElementById('importBackupFileInput').click()">
-                    <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
-                    <span>Restaurar desde Copia de Seguridad</span>
-                  </button>
-                  <input type="file" id="importBackupFileInput" accept=".json" style="display: none;" onchange="handleRestoreBackupFile(event)">
+            <div style="margin-top:1.1rem; padding-top:1rem; border-top:1px solid var(--border-light);">
+              <h3 class="card-title" style="font-size:1.1rem; margin-bottom:0.65rem;">Tipos de Cambio en Tienda</h3>
+              <div class="form-grid-2">
+                <div class="form-group">
+                  <label>Tasa USD por 1 ARS (ej: 0.00095) &nbsp;<input type="checkbox" id="cfgUsdActive"> Activa</label>
+                  <input type="number" step="0.00001" id="cfgUsdRate" class="form-control">
                 </div>
-
-                <button class="btn-danger btn-sm" style="margin-top: 0.5rem; justify-content: center;" onclick="confirmResetDatabase()">
-                  <span>Restablecer Datos de Fábrica</span>
-                </button>
+                <div class="form-group">
+                  <label>Tasa EUR por 1 ARS (ej: 0.00088) &nbsp;<input type="checkbox" id="cfgEurActive"> Activa</label>
+                  <input type="number" step="0.00001" id="cfgEurRate" class="form-control">
+                </div>
               </div>
             </div>
 
-          </div>
-
+            <div style="margin-top:1.1rem; text-align:right;">
+              <button type="submit" class="btn-primary" data-perm="settings.write">Guardar Configuración General</button>
+            </div>
+          </form>
         </div>
 
-        <!-- Audit Log Table -->
-        <div class="table-container" style="margin-top: 2rem;">
-          <div class="table-filter-bar">
-            <h3 style="font-family: var(--font-serif); font-size: 1.15rem; color: var(--admin-text-main);">Registro de Auditoría de Operaciones (Audit Log)</h3>
-            <span style="font-size: 0.72rem; color: var(--admin-text-muted);">Registro cronológico de movimientos</span>
+        <!-- Payment & Shipping Methods -->
+        <div id="cfgPanel-methods" class="admin-card" style="display:none;">
+          <div class="two-col-grid">
+            <div>
+              <div class="card-header">
+                <h2 class="card-title">Métodos de Pago</h2>
+                <button class="btn-secondary btn-sm" data-perm="settings.write" onclick="addPaymentMethodRow()">+ Agregar</button>
+              </div>
+              <div id="cfgPaymentMethodsList" style="display:flex; flex-direction:column; gap:0.65rem;"></div>
+            </div>
+            <div>
+              <div class="card-header">
+                <h2 class="card-title">Métodos de Envío</h2>
+                <button class="btn-secondary btn-sm" data-perm="settings.write" onclick="addShippingMethodRow()">+ Agregar</button>
+              </div>
+              <div id="cfgShippingMethodsList" style="display:flex; flex-direction:column; gap:0.65rem;"></div>
+            </div>
           </div>
-          <div class="data-table-scroll">
+          <div style="text-align:right; margin-top:1rem;">
+            <button type="button" class="btn-primary" data-perm="settings.write" onclick="saveMethodsSettings()">Guardar Métodos de Pago y Envío</button>
+          </div>
+        </div>
+
+        <!-- Categories -->
+        <div id="cfgPanel-categories" class="admin-card" style="display:none;">
+          <div class="card-header">
+            <h2 class="card-title">Categorías y Subcategorías</h2>
+            <button class="btn-primary btn-sm" data-perm="settings.write" onclick="openCategoryModal()">+ Nueva Categoría</button>
+          </div>
+          <div class="table-responsive">
             <table class="admin-table">
-              <thead>
-                <tr>
-                  <th>Fecha & Hora</th>
-                  <th>Usuario</th>
-                  <th>Operación</th>
-                  <th>Categoría</th>
-                  <th>Detalles del Evento</th>
-                </tr>
-              </thead>
-              <tbody id="auditLogTableBody">
-                <!-- Populated via JS -->
-              </tbody>
+              <thead><tr><th>Nombre</th><th>Slug</th><th>Subcategorías</th><th>Orden</th><th>Estado</th><th style="text-align:right;">Acciones</th></tr></thead>
+              <tbody id="cfgCategoriesTbody"></tbody>
             </table>
           </div>
         </div>
 
+        <!-- Users & RBAC -->
+        <div id="cfgPanel-users" class="admin-card" style="display:none;">
+          <div class="card-header">
+            <h2 class="card-title">Usuarios y Permisos Administrativos</h2>
+            <button class="btn-primary btn-sm" onclick="openUserModal()">+ Nuevo Usuario</button>
+          </div>
+          <div class="table-responsive">
+            <table class="admin-table">
+              <thead><tr><th>Nombre</th><th>Email</th><th>Rol</th><th>Estado</th><th>Último Acceso</th><th style="text-align:right;">Acciones</th></tr></thead>
+              <tbody id="cfgUsersTbody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Audit Log -->
+        <div id="cfgPanel-audit" class="admin-card" style="display:none;">
+          <div class="card-header"><h2 class="card-title">Registro de Operaciones Importantes</h2></div>
+          <div class="table-responsive">
+            <table class="admin-table">
+              <thead><tr><th>Fecha / Hora</th><th>Usuario</th><th>Acción</th><th>Módulo</th><th>Detalle</th></tr></thead>
+              <tbody id="cfgAuditTbody"></tbody>
+            </table>
+          </div>
+        </div>
       </section>
 
     </main>
-
   </div>
 
-  <!-- ==========================================================================
-       MODALS SYSTEM
-       ========================================================================== -->
-
-  <!-- 1. PRODUCT MODAL (Alta / Edición) -->
+  <!-- ======================================================================
+       MODALS
+       ====================================================================== -->
+  <!-- Product Modal -->
   <div class="admin-modal-backdrop" id="modalProduct">
-    <div class="admin-modal-box">
-      <div class="modal-header">
-        <h3 id="modalProductTitle">Alta de Nueva Joya</h3>
-        <button class="modal-close-btn" onclick="closeModal('modalProduct')">&times;</button>
+    <div class="admin-modal">
+      <div class="admin-modal-header">
+        <h3 id="modalProductTitle">Producto</h3>
+        <button class="topbar-icon-btn" onclick="closeModal('modalProduct')">✕</button>
       </div>
-      <form id="productForm" onsubmit="handleProductSubmit(event)">
-        <input type="hidden" id="prodId">
-        <div class="modal-body">
-          <div class="form-grid">
-            
-            <div class="form-group col-span-2">
-              <label class="form-label">Nombre de la Joya *</label>
-              <input type="text" class="form-control" id="prodName" required placeholder="Ej: Anillo Solitario Princesa Oro 18K">
+      <form id="productForm" onsubmit="submitProductForm(event)" style="display:flex; flex-direction:column; flex:1; min-height:0;">
+        <div class="admin-modal-body">
+          <input type="hidden" id="prodId">
+          <div class="form-grid-2">
+            <div class="form-group"><label>Nombre *</label><input id="prodName" class="form-control" required></div>
+            <div class="form-group"><label>SKU Interno *</label><input id="prodSku" class="form-control" placeholder="EZ-ANI-001"></div>
+            <div class="form-group">
+              <label>Categoría *</label>
+              <select id="prodCategory" class="form-control" onchange="populateSubcategoryOptions(this.value)"></select>
             </div>
-
-            <div>
-              <label class="form-label">Código SKU *</label>
-              <input type="text" class="form-control" id="prodSku" placeholder="Autogenerado o ej: EZ-ANI-025">
+            <div class="form-group">
+              <label>Subcategoría</label>
+              <input id="prodSubcategory" list="prodSubcategoryList" class="form-control" placeholder="Ej: Solitarios">
+              <datalist id="prodSubcategoryList"></datalist>
             </div>
+            <div class="form-group"><label>Precio Venta (ARS) *</label><input type="number" min="0" id="prodPrice" class="form-control" required></div>
+            <div class="form-group"><label>Descuento directo (%)</label><input type="number" min="0" max="95" id="prodDiscount" class="form-control" value="0"></div>
+            <div class="form-group"><label>Costo Unitario (ARS)</label><input type="number" min="0" id="prodCost" class="form-control" value="0"></div>
+            <div class="form-group"><label>Etiqueta / Badge</label><input id="prodBadge" class="form-control" placeholder="Bestseller, Edición Limitada..."></div>
+          </div>
 
-            <div>
-              <label class="form-label">Categoría *</label>
-              <select class="form-control" id="prodCategory" required>
-                <option value="anillos">Anillos</option>
-                <option value="aros">Aros</option>
-                <option value="collares">Collares</option>
-                <option value="pulseras">Pulseras</option>
-              </select>
+          <div class="form-group">
+            <label>Descripción</label>
+            <textarea id="prodDescription" class="form-control" rows="2"></textarea>
+          </div>
+
+          <div class="form-grid-2">
+            <div class="form-group">
+              <label>Fotografía Principal (URL o ruta)</label>
+              <input id="prodImage" class="form-control" placeholder="assets/products_hq/...">
             </div>
-
-            <div>
-              <label class="form-label">Precio Minorista ($ ARS) *</label>
-              <input type="number" class="form-control" id="prodPrice" required min="100" oninput="calculateProductMarginPreview()">
+            <div class="form-group">
+              <label>Subir Imagen desde Equipo</label>
+              <input type="file" id="prodImageFile" accept="image/png,image/jpeg,image/webp" class="form-control" onchange="handleProductImageUpload(event)">
             </div>
+          </div>
+          <div class="form-group">
+            <label>Galería adicional (rutas o URLs separadas por coma)</label>
+            <input id="prodGallery" class="form-control" placeholder="assets/products_hq/..., assets/products_hq/details/...">
+          </div>
 
-            <div>
-              <label class="form-label">Costo Taller / Proveedor ($ ARS) *</label>
-              <input type="number" class="form-control" id="prodCost" required min="100" oninput="calculateProductMarginPreview()">
+          <div style="display:flex; gap:1.25rem; flex-wrap:wrap;">
+            <label style="display:flex; align-items:center; gap:0.4rem; font-size:0.8rem;"><input type="checkbox" id="prodActive" checked> Publicado en tienda</label>
+            <label style="display:flex; align-items:center; gap:0.4rem; font-size:0.8rem;"><input type="checkbox" id="prodFeatured"> Destacado</label>
+            <label style="display:flex; align-items:center; gap:0.4rem; font-size:0.8rem;"><input type="checkbox" id="prodIsNew"> Novedad</label>
+          </div>
+
+          <div style="border-top:1px solid var(--border-light); padding-top:0.85rem;">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.55rem;">
+              <strong style="font-size:0.8rem;">Variantes (Material, Talle/Medida, Modelo, SKU, Stock, Mínimo, Δ Precio)</strong>
+              <button type="button" class="btn-secondary btn-sm" onclick="addProductVariantRow()">+ Variante</button>
             </div>
-
-            <!-- Margin Indicator Preview -->
-            <div class="margin-indicator-box">
-              <div>
-                <span class="margin-indicator-label">Margen Bruto de Ganancia:</span>
-                <div style="font-size: 0.75rem; color: var(--admin-text-subtle);">Ganancia neta por pieza: <strong id="prodProfitARS">$0</strong></div>
-              </div>
-              <span class="margin-indicator-val" id="prodMarginPercent">0%</span>
-            </div>
-
-            <div>
-              <label class="form-label">Stock Físico Inicial</label>
-              <input type="number" class="form-control" id="prodStock" value="5" min="0">
-            </div>
-
-            <div>
-              <label class="form-label">Stock Mínimo de Alerta</label>
-              <input type="number" class="form-control" id="prodMinStock" value="3" min="1">
-            </div>
-
-            <div class="form-group col-span-2">
-              <label class="form-label">Metales & Gemas (separados por coma)</label>
-              <input type="text" class="form-control" id="prodMetals" placeholder="Plata Enchapada en Oro 18K, Circonia Princesa, Pavé">
-            </div>
-
-            <div class="form-group col-span-2">
-              <label class="form-label">Tallas Disponibles (separadas por coma)</label>
-              <input type="text" class="form-control" id="prodSizes" placeholder="12, 14, 16, 18, 20">
-            </div>
-
-            <div class="form-group col-span-2">
-              <label class="form-label">Badge Promocional</label>
-              <input type="text" class="form-control" id="prodBadge" placeholder="Línea Premium, Bestseller, Edición Limitada">
-            </div>
-
-            <div class="form-group col-span-2">
-              <label class="form-label">Ruta o URL de Fotografía Principal</label>
-              <input type="text" class="form-control" id="prodImage" placeholder="assets/products_hq/ez-real-01_main.jpg o pegar URL">
-            </div>
-
-            <div class="form-group col-span-2">
-              <label class="form-label">Descripción de la Joya</label>
-              <textarea class="form-control" id="prodDescription" placeholder="Descripción artesanal de diseño, acabado y quilataje..."></textarea>
-            </div>
-
-            <div>
-              <label class="form-label">Estado en Tienda</label>
-              <select class="form-control" id="prodActive">
-                <option value="true">Activo (Visible en catálogo público)</option>
-                <option value="false">Pausado (Oculto)</option>
-              </select>
-            </div>
-
+            <div id="prodVariantsContainer" style="display:flex; flex-direction:column; gap:0.45rem;"></div>
           </div>
         </div>
-        <div class="modal-footer">
+        <div class="admin-modal-footer">
           <button type="button" class="btn-secondary" onclick="closeModal('modalProduct')">Cancelar</button>
-          <button type="submit" class="btn-primary">Guardar Joya</button>
+          <button type="submit" class="btn-primary">Guardar Producto</button>
         </div>
       </form>
     </div>
   </div>
 
-  <!-- 2. STOCK ADJUSTMENT MODAL -->
-  <div class="admin-modal-backdrop" id="modalStockAdjust">
-    <div class="admin-modal-box">
-      <div class="modal-header">
-        <h3>Ajuste Manual de Inventario</h3>
-        <button class="modal-close-btn" onclick="closeModal('modalStockAdjust')">&times;</button>
+  <!-- Stock Movement Modal -->
+  <div class="admin-modal-backdrop" id="modalStockMovement">
+    <div class="admin-modal modal-sm">
+      <div class="admin-modal-header">
+        <h3>Movimiento de Inventario</h3>
+        <button class="topbar-icon-btn" onclick="closeModal('modalStockMovement')">✕</button>
       </div>
-      <form id="stockAdjustForm" onsubmit="handleStockAdjustSubmit(event)">
-        <input type="hidden" id="stockAdjustProdId">
-        <div class="modal-body">
-          <div style="display: flex; flex-direction: column; gap: 1rem;">
-            <div>
-              <label class="form-label">Producto a Ajustar</label>
-              <select class="form-control" id="stockAdjustSelectProduct" required onchange="updateStockAdjustProductInfo(this.value)">
-                <!-- Populated via JS -->
+      <form onsubmit="submitStockMovement(event)" style="display:flex; flex-direction:column; flex:1;">
+        <div class="admin-modal-body">
+          <div class="form-group">
+            <label>Producto y Variante *</label>
+            <select id="movVariantId" class="form-control" required></select>
+          </div>
+          <div class="form-grid-2">
+            <div class="form-group">
+              <label>Tipo de Movimiento *</label>
+              <select id="movType" class="form-control">
+                <option value="ENTRADA">Entrada (+)</option>
+                <option value="SALIDA">Salida (-)</option>
+                <option value="AJUSTE">Ajuste a stock exacto</option>
               </select>
             </div>
-            
-            <div id="stockAdjustInfoBox" style="background: var(--admin-bg-surface); padding: 0.8rem; border-radius: var(--radius-sm); font-size: 0.82rem; color: var(--admin-text-muted);">
-              Stock actual registrado: <strong id="stockAdjustCurrentVal" style="color: var(--admin-gold-light);">0</strong> unidades.
-            </div>
-
-            <div>
-              <label class="form-label">Tipo de Movimiento</label>
-              <select class="form-control" id="stockAdjustType">
-                <option value="ENTRADA_COMPRA">Entrada (+ Recepción de taller / reposición)</option>
-                <option value="SALIDA_MERMA">Salida (- Merma / rotura / muestra showroom)</option>
-                <option value="AJUSTE_CONTEO">Ajuste de Conteo Físico (+/-)</option>
-              </select>
-            </div>
-
-            <div>
-              <label class="form-label">Cantidad a Modificar (+ o -)</label>
-              <input type="number" class="form-control" id="stockAdjustQty" required placeholder="Ej: 5 para sumar, -2 para restar">
-            </div>
-
-            <div>
-              <label class="form-label">Motivo u Observación *</label>
-              <input type="text" class="form-control" id="stockAdjustReason" required placeholder="Ej: Recepción lote taller San Telmo">
+            <div class="form-group">
+              <label>Cantidad / Nuevo Stock *</label>
+              <input type="number" min="0" id="movQuantity" class="form-control" value="1" required>
             </div>
           </div>
-        </div>
-        <div class="modal-footer">
-          <button type="button" class="btn-secondary" onclick="closeModal('modalStockAdjust')">Cancelar</button>
-          <button type="submit" class="btn-primary">Confirmar Movimiento</button>
-        </div>
-      </form>
-    </div>
-  </div>
-
-  <!-- 3. SUPPLIER MODAL -->
-  <div class="admin-modal-backdrop" id="modalSupplier">
-    <div class="admin-modal-box">
-      <div class="modal-header">
-        <h3 id="modalSupplierTitle">Nuevo Proveedor / Taller</h3>
-        <button class="modal-close-btn" onclick="closeModal('modalSupplier')">&times;</button>
-      </div>
-      <form id="supplierForm" onsubmit="handleSupplierSubmit(event)">
-        <input type="hidden" id="supplierId">
-        <div class="modal-body">
-          <div class="form-grid">
-            <div class="form-group col-span-2">
-              <label class="form-label">Razón Social / Nombre del Taller *</label>
-              <input type="text" class="form-control" id="supName" required placeholder="Ej: Taller Orfebre San Telmo">
-            </div>
-            <div>
-              <label class="form-label">Persona de Contacto</label>
-              <input type="text" class="form-control" id="supContact" placeholder="Ej: Carlos Benítez">
-            </div>
-            <div>
-              <label class="form-label">Teléfono / WhatsApp *</label>
-              <input type="text" class="form-control" id="supPhone" required placeholder="+54 9 11 ...">
-            </div>
-            <div>
-              <label class="form-label">Email</label>
-              <input type="email" class="form-control" id="supEmail" placeholder="contacto@taller.com">
-            </div>
-            <div>
-              <label class="form-label">Especialidad / Rubro</label>
-              <input type="text" class="form-control" id="supCategory" placeholder="Plata 925, Circonias, Packaging">
-            </div>
-            <div class="form-group col-span-2">
-              <label class="form-label">Dirección / Taller</label>
-              <input type="text" class="form-control" id="supAddress" placeholder="Ciudad, Provincia">
-            </div>
+          <div class="form-group">
+            <label>Motivo *</label>
+            <input id="movReason" class="form-control" placeholder="Ingreso de taller, control físico, etc." required>
           </div>
         </div>
-        <div class="modal-footer">
-          <button type="button" class="btn-secondary" onclick="closeModal('modalSupplier')">Cancelar</button>
-          <button type="submit" class="btn-primary">Guardar Proveedor</button>
+        <div class="admin-modal-footer">
+          <button type="button" class="btn-secondary" onclick="closeModal('modalStockMovement')">Cancelar</button>
+          <button type="submit" class="btn-primary">Registrar Movimiento</button>
         </div>
       </form>
     </div>
   </div>
 
-  <!-- 4. PURCHASE ORDER MODAL -->
-  <div class="admin-modal-backdrop" id="modalPurchase">
-    <div class="admin-modal-box">
-      <div class="modal-header">
-        <h3>Registrar Compra / Recepción a Taller</h3>
-        <button class="modal-close-btn" onclick="closeModal('modalPurchase')">&times;</button>
+  <!-- Manual Sale Modal -->
+  <div class="admin-modal-backdrop" id="modalManualOrder">
+    <div class="admin-modal">
+      <div class="admin-modal-header">
+        <h3>Registrar Venta Manual (WhatsApp / Presencial)</h3>
+        <button class="topbar-icon-btn" onclick="closeModal('modalManualOrder')">✕</button>
       </div>
-      <form id="purchaseForm" onsubmit="handlePurchaseSubmit(event)">
-        <div class="modal-body">
-          <div class="form-grid">
-            <div>
-              <label class="form-label">Proveedor / Taller *</label>
-              <select class="form-control" id="purchaseSupplierSelect" required>
-                <!-- Populated via JS -->
+      <form onsubmit="submitManualOrder(event)" style="display:flex; flex-direction:column; flex:1; min-height:0;">
+        <div class="admin-modal-body">
+          <div class="form-grid-3">
+            <div class="form-group">
+              <label>Canal *</label>
+              <select id="manChannel" class="form-control">
+                <option value="whatsapp">WhatsApp</option>
+                <option value="presencial">Presencial (Atelier)</option>
               </select>
             </div>
-            <div>
-              <label class="form-label">Nº Factura / Remito *</label>
-              <input type="text" class="form-control" id="purchaseInvoice" required placeholder="Ej: REM-4910">
+            <div class="form-group"><label>Nombre del Cliente *</label><input id="manCustName" class="form-control" required></div>
+            <div class="form-group"><label>Teléfono / WhatsApp</label><input id="manCustPhone" class="form-control"></div>
+            <div class="form-group"><label>Email</label><input type="email" id="manCustEmail" class="form-control"></div>
+            <div class="form-group">
+              <label>Método de Pago</label>
+              <select id="manPaymentMethod" class="form-control"></select>
             </div>
-            <div class="form-group col-span-2">
-              <label class="form-label">Joya a Ingresar *</label>
-              <select class="form-control" id="purchaseProductSelect" required>
-                <!-- Populated via JS -->
+            <div class="form-group">
+              <label>Estado del Pago</label>
+              <select id="manPaymentStatus" class="form-control">
+                <option value="pagado">Pagado</option>
+                <option value="pendiente">Pendiente</option>
               </select>
             </div>
-            <div>
-              <label class="form-label">Cantidad Recibida *</label>
-              <input type="number" class="form-control" id="purchaseQty" required min="1" value="5">
+            <div class="form-group">
+              <label>Estado del Pedido</label>
+              <select id="manOrderStatus" class="form-control">
+                <option value="confirmado">Confirmado</option>
+                <option value="entregado">Entregado</option>
+                <option value="pendiente">Pendiente</option>
+              </select>
             </div>
-            <div>
-              <label class="form-label">Costo Unitario Pagado ($ ARS) *</label>
-              <input type="number" class="form-control" id="purchaseUnitCost" required min="100">
+            <div class="form-group">
+              <label>Método de Envío</label>
+              <select id="manShippingMethod" class="form-control"></select>
             </div>
-            <div class="form-group col-span-2">
-              <label class="form-label">Observaciones</label>
-              <input type="text" class="form-control" id="purchaseNotes" placeholder="Detalle de aleación, factura o envío">
+            <div class="form-group"><label>Descuento Manual (ARS)</label><input type="number" min="0" id="manDiscountARS" class="form-control" value="0"></div>
+          </div>
+
+          <div style="border-top:1px solid var(--border-light); padding-top:0.85rem;">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.5rem;">
+              <strong style="font-size:0.8rem;">Ítems de la Venta</strong>
+              <button type="button" class="btn-secondary btn-sm" onclick="addManualOrderItemRow()">+ Agregar Producto</button>
             </div>
+            <div id="manItemsContainer" style="display:flex; flex-direction:column; gap:0.45rem;"></div>
+          </div>
+
+          <div class="form-group">
+            <label>Notas</label>
+            <input id="manNotes" class="form-control" placeholder="Observaciones del pedido...">
           </div>
         </div>
-        <div class="modal-footer">
-          <button type="button" class="btn-secondary" onclick="closeModal('modalPurchase')">Cancelar</button>
-          <button type="submit" class="btn-primary">Registrar e Ingresar Stock</button>
+        <div class="admin-modal-footer">
+          <button type="button" class="btn-secondary" onclick="closeModal('modalManualOrder')">Cancelar</button>
+          <button type="submit" class="btn-primary">Confirmar Venta</button>
         </div>
       </form>
     </div>
   </div>
 
-  <!-- 5. EXPENSE MODAL -->
-  <div class="admin-modal-backdrop" id="modalExpense">
-    <div class="admin-modal-box">
-      <div class="modal-header">
-        <h3>Registrar Gasto Operativo</h3>
-        <button class="modal-close-btn" onclick="closeModal('modalExpense')">&times;</button>
+  <!-- Order Detail Modal -->
+  <div class="admin-modal-backdrop" id="modalOrderDetail">
+    <div class="admin-modal">
+      <div class="admin-modal-header">
+        <h3 id="modalOrderDetailTitle">Detalle de Pedido</h3>
+        <button class="topbar-icon-btn" onclick="closeModal('modalOrderDetail')">✕</button>
       </div>
-      <form id="expenseForm" onsubmit="handleExpenseSubmit(event)">
-        <div class="modal-body">
-          <div class="form-grid">
-            <div>
-              <label class="form-label">Categoría del Gasto *</label>
-              <select class="form-control" id="expCategory" required>
-                <option value="Packaging & Insumos">Packaging & Insumos</option>
-                <option value="Marketing & Publicidad">Marketing & Publicidad</option>
-                <option value="Envíos & Logística">Envíos & Logística</option>
-                <option value="Alquiler & Servicios">Alquiler & Servicios Showroom</option>
-                <option value="Herramientas & Taller">Herramientas & Limpieza</option>
-                <option value="Otros Egresos">Otros Egresos</option>
-              </select>
-            </div>
-            <div>
-              <label class="form-label">Monto ($ ARS) *</label>
-              <input type="number" class="form-control" id="expAmount" required min="100" placeholder="Ej: 35000">
-            </div>
-            <div class="form-group col-span-2">
-              <label class="form-label">Concepto / Descripción *</label>
-              <input type="text" class="form-control" id="expConcept" required placeholder="Ej: Lote 100 cintas de seda grabadas">
-            </div>
-            <div>
-              <label class="form-label">Destinatario / Beneficiario</label>
-              <input type="text" class="form-control" id="expRecipient" placeholder="Nombre de proveedor">
-            </div>
-            <div>
-              <label class="form-label">Medio de Pago</label>
-              <select class="form-control" id="expPaymentMethod">
-                <option value="Transferencia">Transferencia Bancaria</option>
-                <option value="Efectivo">Efectivo (Deduce de Caja)</option>
-                <option value="Tarjeta de Crédito">Tarjeta de Crédito</option>
-                <option value="Mercado Pago">Mercado Pago</option>
-              </select>
-            </div>
-          </div>
-        </div>
-        <div class="modal-footer">
-          <button type="button" class="btn-secondary" onclick="closeModal('modalExpense')">Cancelar</button>
-          <button type="submit" class="btn-primary">Guardar Gasto</button>
-        </div>
-      </form>
+      <div class="admin-modal-body" id="modalOrderDetailBody"></div>
     </div>
   </div>
 
-  <!-- 6. CUSTOMER MODAL -->
+  <!-- Customer Modal -->
   <div class="admin-modal-backdrop" id="modalCustomer">
-    <div class="admin-modal-box">
-      <div class="modal-header">
-        <h3 id="modalCustomerTitle">Nuevo Cliente</h3>
-        <button class="modal-close-btn" onclick="closeModal('modalCustomer')">&times;</button>
+    <div class="admin-modal modal-sm">
+      <div class="admin-modal-header">
+        <h3 id="modalCustomerTitle">Cliente</h3>
+        <button class="topbar-icon-btn" onclick="closeModal('modalCustomer')">✕</button>
       </div>
-      <form id="customerForm" onsubmit="handleCustomerSubmit(event)">
-        <input type="hidden" id="custId">
-        <div class="modal-body">
-          <div class="form-grid">
-            <div class="form-group col-span-2">
-              <label class="form-label">Nombre y Apellido *</label>
-              <input type="text" class="form-control" id="custName" required placeholder="Ej: Valentina Morales">
-            </div>
-            <div>
-              <label class="form-label">Teléfono / WhatsApp *</label>
-              <input type="text" class="form-control" id="custPhone" required placeholder="+54 9 ...">
-            </div>
-            <div>
-              <label class="form-label">Email</label>
-              <input type="email" class="form-control" id="custEmail" placeholder="cliente@correo.com">
-            </div>
-            <div>
-              <label class="form-label">Ciudad / Provincia</label>
-              <input type="text" class="form-control" id="custCity" placeholder="Ej: Arroyito, Córdoba">
-            </div>
-            <div>
-              <label class="form-label">Categoría / Nivel</label>
-              <select class="form-control" id="custTier">
-                <option value="Cliente Nuevo">Cliente Nuevo</option>
-                <option value="Cliente Frecuente">Cliente Frecuente</option>
-                <option value="Frecuente Oro">Frecuente Oro</option>
-                <option value="VIP Platino">VIP Platino</option>
-              </select>
-            </div>
-            <div class="form-group col-span-2">
-              <label class="form-label">Notas & Preferencias</label>
-              <textarea class="form-control" id="custNotes" placeholder="Tallas de anillo, gustos en piedras, ocasiones de compra..."></textarea>
-            </div>
+      <form onsubmit="submitCustomerForm(event)" style="display:flex; flex-direction:column; flex:1;">
+        <div class="admin-modal-body">
+          <input type="hidden" id="custId">
+          <div class="form-group"><label>Nombre y Apellido *</label><input id="custName" class="form-control" required></div>
+          <div class="form-grid-2">
+            <div class="form-group"><label>Teléfono</label><input id="custPhone" class="form-control"></div>
+            <div class="form-group"><label>Email</label><input type="email" id="custEmail" class="form-control"></div>
           </div>
+          <div class="form-grid-2">
+            <div class="form-group"><label>Ciudad</label><input id="custCity" class="form-control"></div>
+            <div class="form-group"><label>Dirección</label><input id="custAddress" class="form-control"></div>
+          </div>
+          <div class="form-group"><label>Notas</label><textarea id="custNotes" class="form-control" rows="2"></textarea></div>
         </div>
-        <div class="modal-footer">
+        <div class="admin-modal-footer">
           <button type="button" class="btn-secondary" onclick="closeModal('modalCustomer')">Cancelar</button>
           <button type="submit" class="btn-primary">Guardar Cliente</button>
         </div>
@@ -1525,65 +950,141 @@
     </div>
   </div>
 
-  <!-- 7. SALES RECEIPT / TICKET MODAL (Printable Luxury Voucher) -->
-  <div class="admin-modal-backdrop" id="modalReceipt">
-    <div class="admin-modal-box" style="max-width: 520px; background: transparent; border: none; box-shadow: none;">
-      <div style="display: flex; justify-content: flex-end; gap: 0.5rem; margin-bottom: 0.8rem;">
-        <button class="btn-primary btn-sm" onclick="window.print()">
-          <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
-          <span>Imprimir Ticket</span>
-        </button>
-        <button class="btn-secondary btn-sm" onclick="closeModal('modalReceipt')">Cerrar</button>
+  <!-- Customer History Modal -->
+  <div class="admin-modal-backdrop" id="modalCustomerDetail">
+    <div class="admin-modal">
+      <div class="admin-modal-header">
+        <h3 id="modalCustDetailTitle">Historial del Cliente</h3>
+        <button class="topbar-icon-btn" onclick="closeModal('modalCustomerDetail')">✕</button>
       </div>
-
-      <!-- Printable Voucher Content -->
-      <div class="receipt-printable-box" id="printableReceiptArea">
-        <div class="receipt-header">
-          <div class="receipt-brand">EZÜST JOYAS</div>
-          <div class="receipt-sub">Comprobante de Venta · Atelier</div>
-          <div style="font-size: 0.72rem; color: #7D756C; margin-top: 0.35rem;">CUIT: 27-39281742-4 · Mariano Moreno 450, Arroyito</div>
-        </div>
-
-        <div class="receipt-details-grid">
-          <div><strong>Nº Orden:</strong> <span id="recOrderId">ORD-2026-0000</span></div>
-          <div><strong>Fecha & Hora:</strong> <span id="recDateTime">27/10/2026 15:30</span></div>
-          <div><strong>Cliente:</strong> <span id="recCustomer">Cliente Mostrador</span></div>
-          <div><strong>Atendido por:</strong> <span id="recSalesperson">Martín Gallará</span></div>
-          <div><strong>Medio de Pago:</strong> <span id="recPayment">Efectivo</span></div>
-        </div>
-
-        <table class="receipt-items-table">
-          <thead>
-            <tr>
-              <th style="text-align: left;">Joya</th>
-              <th style="text-align: center;">Cant</th>
-              <th style="text-align: right;">Total</th>
-            </tr>
-          </thead>
-          <tbody id="recItemsTbody">
-            <!-- Populated via JS -->
-          </tbody>
-        </table>
-
-        <div class="receipt-totals">
-          <span>TOTAL ABONADO:</span>
-          <span id="recTotalAmount">$0</span>
-        </div>
-
-        <div class="receipt-footer" id="recFooterText">
-          ¡Gracias por elegir Ezüst Joyas! Cada pieza cuenta una historia única. Garantía oficial de autenticidad en Plata 925 y Oro 18K.
-        </div>
-      </div>
+      <div class="admin-modal-body" id="modalCustDetailBody"></div>
     </div>
   </div>
 
-  <!-- Toast System Container -->
+  <!-- Promotion Modal -->
+  <div class="admin-modal-backdrop" id="modalPromotion">
+    <div class="admin-modal modal-sm">
+      <div class="admin-modal-header">
+        <h3 id="modalPromoTitle">Promoción</h3>
+        <button class="topbar-icon-btn" onclick="closeModal('modalPromotion')">✕</button>
+      </div>
+      <form onsubmit="submitPromoForm(event)" style="display:flex; flex-direction:column; flex:1;">
+        <div class="admin-modal-body">
+          <input type="hidden" id="promoId">
+          <div class="form-group"><label>Nombre de la Promoción *</label><input id="promoName" class="form-control" required></div>
+          <div class="form-grid-2">
+            <div class="form-group">
+              <label>Tipo de Descuento</label>
+              <select id="promoType" class="form-control">
+                <option value="percent">Porcentual (%)</option>
+                <option value="fixed">Monto fijo (ARS)</option>
+              </select>
+            </div>
+            <div class="form-group"><label>Valor *</label><input type="number" min="1" id="promoValue" class="form-control" required></div>
+          </div>
+          <div class="form-grid-2">
+            <div class="form-group">
+              <label>Aplicar a</label>
+              <select id="promoScope" class="form-control" onchange="togglePromoTargetField()">
+                <option value="all">Toda la tienda</option>
+                <option value="category">Categoría específica</option>
+                <option value="product">Producto específico</option>
+              </select>
+            </div>
+            <div class="form-group" id="promoTargetGroup" style="display:none;">
+              <label>Objetivo</label>
+              <select id="promoTargetId" class="form-control"></select>
+            </div>
+          </div>
+          <div class="form-grid-2">
+            <div class="form-group"><label>Código de Cupón (vacío = oferta automática)</label><input id="promoCouponCode" class="form-control" placeholder="EJ: EZUST15"></div>
+            <div class="form-group"><label>Compra Mínima (ARS)</label><input type="number" min="0" id="promoMinPurchase" class="form-control" value="0"></div>
+          </div>
+          <div class="form-grid-3">
+            <div class="form-group"><label>Desde</label><input type="date" id="promoStartsAt" class="form-control"></div>
+            <div class="form-group"><label>Hasta</label><input type="date" id="promoEndsAt" class="form-control"></div>
+            <div class="form-group"><label>Límite Usos</label><input type="number" min="1" id="promoMaxUses" class="form-control" placeholder="Sin límite"></div>
+          </div>
+          <label style="display:flex; align-items:center; gap:0.4rem; font-size:0.8rem;"><input type="checkbox" id="promoActive" checked> Promoción Activa</label>
+        </div>
+        <div class="admin-modal-footer">
+          <button type="button" class="btn-secondary" onclick="closeModal('modalPromotion')">Cancelar</button>
+          <button type="submit" class="btn-primary">Guardar Promoción</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Category Modal -->
+  <div class="admin-modal-backdrop" id="modalCategory">
+    <div class="admin-modal modal-sm">
+      <div class="admin-modal-header">
+        <h3 id="modalCategoryTitle">Categoría</h3>
+        <button class="topbar-icon-btn" onclick="closeModal('modalCategory')">✕</button>
+      </div>
+      <form onsubmit="submitCategoryForm(event)" style="display:flex; flex-direction:column; flex:1;">
+        <div class="admin-modal-body">
+          <input type="hidden" id="catId">
+          <div class="form-group"><label>Nombre *</label><input id="catName" class="form-control" required></div>
+          <div class="form-group"><label>Slug (identificador URL)</label><input id="catSlug" class="form-control" placeholder="anillos"></div>
+          <div class="form-group"><label>Subcategorías (separadas por coma)</label><input id="catSubcategories" class="form-control" placeholder="Solitarios, Sin Fin, Alianzas"></div>
+          <div class="form-grid-2">
+            <div class="form-group"><label>Orden</label><input type="number" id="catSortOrder" class="form-control" value="0"></div>
+            <div class="form-group" style="justify-content:flex-end;">
+              <label style="display:flex; align-items:center; gap:0.4rem;"><input type="checkbox" id="catActive" checked> Activa</label>
+            </div>
+          </div>
+        </div>
+        <div class="admin-modal-footer">
+          <button type="button" class="btn-secondary" onclick="closeModal('modalCategory')">Cancelar</button>
+          <button type="submit" class="btn-primary">Guardar Categoría</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- User & Permissions Modal -->
+  <div class="admin-modal-backdrop" id="modalUser">
+    <div class="admin-modal">
+      <div class="admin-modal-header">
+        <h3 id="modalUserTitle">Usuario Administrativo</h3>
+        <button class="topbar-icon-btn" onclick="closeModal('modalUser')">✕</button>
+      </div>
+      <form onsubmit="submitUserForm(event)" style="display:flex; flex-direction:column; flex:1; min-height:0;">
+        <div class="admin-modal-body">
+          <input type="hidden" id="usrId">
+          <div class="form-grid-2">
+            <div class="form-group"><label>Nombre *</label><input id="usrName" class="form-control" required></div>
+            <div class="form-group"><label>Email *</label><input type="email" id="usrEmail" class="form-control" required></div>
+            <div class="form-group">
+              <label>Rol *</label>
+              <select id="usrRole" class="form-control" onchange="applyRoleDefaultPerms(this.value)">
+                <option value="admin">Administrador (Acceso Total)</option>
+                <option value="manager">Encargado (Catálogo, Pedidos, Promos, Reportes)</option>
+                <option value="operator">Operador / Ventas (Pedidos, Stock, Clientes)</option>
+                <option value="viewer">Solo Lectura (Consultas y Reportes)</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>Contraseña (mín. 8 car.; opcional al editar)</label>
+              <input type="password" id="usrPassword" class="form-control" placeholder="••••••••">
+            </div>
+          </div>
+          <label style="display:flex; align-items:center; gap:0.4rem; font-size:0.8rem;"><input type="checkbox" id="usrActive" checked> Usuario Activo</label>
+          <div style="border-top:1px solid var(--border-light); padding-top:0.75rem;">
+            <strong style="display:block; font-size:0.78rem; margin-bottom:0.5rem;">Permisos por Módulo</strong>
+            <div id="usrPermissionsGrid" class="perms-grid"></div>
+          </div>
+        </div>
+        <div class="admin-modal-footer">
+          <button type="button" class="btn-secondary" onclick="closeModal('modalUser')">Cancelar</button>
+          <button type="submit" class="btn-primary">Guardar Usuario</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <div class="admin-toast-container" id="adminToastContainer"></div>
-
-  <!-- Core Scripts -->
-  <script src="js/app.js"></script>
-  <script src="js/admin-db.js"></script>
-  <script src="js/admin.js"></script>
+  <script src="js/admin.js?v=20261205_ivory_v2"></script>
 </body>
-
 </html>

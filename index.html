@@ -22,7 +22,7 @@
   <meta property="og:image" content="assets/img/hero_bride_gold.jpg">
 
   <!-- Stylesheet (cache-busted for mobile updates) -->
-  <link rel="stylesheet" href="css/style.css?v=20261102_logo_main_h1_v5">
+  <link rel="stylesheet" href="css/style.css?v=20261205_hero_mural_v6">
   <link rel="icon" type="image/svg+xml" href="assets/logo-symbol.svg">
 </head>
 
@@ -122,10 +122,14 @@
   <!-- 4K Fullscreen Cinematographic Hero Section -->
   <section class="hero-cinematic-section" id="inicio">
 
-    <!-- Background Macro Jewelry Visual with Parallax -->
+    <!-- Background Macro Jewelry Visual with Seamless Continuous Pan -->
     <div class="hero-cinematic-bg-wrapper" id="heroBgWrapper">
-      <img src="assets/img/hero_jungle.png" alt="EZÜST Joyas - mural selvático, identidad de marca" class="hero-cinematic-img"
-        id="heroCinematicImg">
+      <div class="hero-mural-track" id="heroCinematicImg">
+        <img src="assets/img/hero_jungle_hd.webp" alt="EZÜST Joyas - mural selvático, identidad de marca" class="hero-mural-tile" fetchpriority="high" decoding="sync">
+        <img src="assets/img/hero_jungle_hd.webp" alt="" aria-hidden="true" class="hero-mural-tile hero-mural-tile-mirror" decoding="async">
+        <img src="assets/img/hero_jungle_hd.webp" alt="" aria-hidden="true" class="hero-mural-tile" decoding="async">
+        <img src="assets/img/hero_jungle_hd.webp" alt="" aria-hidden="true" class="hero-mural-tile hero-mural-tile-mirror" decoding="async">
+      </div>
       <!-- Vignette and Gradient Caustic Layers -->
       <div class="hero-cinematic-gradient-left"></div>
       <div class="hero-cinematic-vignette"></div>
@@ -140,18 +144,20 @@
 
         <!-- Prominent Brand Logo (Main Hero Centerpiece) -->
         <h1 class="hero-brand-title-wrap">
-          <span class="sr-only">EZÜST JOYAS</span>
           <div class="hero-prominent-logo-box">
             <img src="assets/logo-official-white.png" alt="EZÜST JOYAS" class="hero-prominent-logo-img">
             <div class="hero-prominent-logo-glow"></div>
           </div>
         </h1>
 
-        <!-- Subheading Slogan (Compact & Sophisticated) -->
-        <h2 class="hero-editorial-headline">
-          <span class="headline-line line-1">MÁS QUE JOYAS</span>
-          <span class="headline-line line-2">LA ELEGANCIA QUE TRASCIENDE</span>
-        </h2>
+        <!-- Subheading Slogan -->
+        <h2 class="hero-editorial-headline">La elegancia que trasciende.</h2>
+
+        <div class="hero-editorial-divider" aria-hidden="true">
+          <span class="divider-line"></span>
+          <span class="divider-star">✦</span>
+          <span class="divider-line"></span>
+        </div>
 
         <div class="hero-editorial-cta-wrap">
           <a href="catalogo.html" class="hero-minimal-editorial-cta">
@@ -180,7 +186,6 @@
     <div class="container">
 
       <div class="section-header text-center">
-        <span class="section-tag">Curaduría Exclusiva</span>
         <h2 class="section-title">Colecciones <em>Destacadas</em></h2>
         <p style="color: var(--text-secondary); max-width: 540px; margin: 0.8rem auto 0; font-size: 0.9rem;">
           Explorá nuestras líneas temáticas diseñadas para iluminar cada ocasión con gracia y distinción.
@@ -463,7 +468,7 @@
     <div class="container">
       <div class="footer-slim-inner">
         <div class="footer-slim-copy">
-          © 2026 EZUST JOYAS. Todos los derechos reservados. · <a href="admin.html" style="color: inherit; text-decoration: none; opacity: 0.65; transition: opacity 0.2s;" onmouseover="this.style.opacity='1'" onmouseout="this.style.opacity='0.65'">Portal Atelier</a>
+          © 2026 EZUST JOYAS. Todos los derechos reservados.
         </div>
         <div class="footer-slim-dev">
           Desarrollado por <a href="https://instagram.com/martiniano.web" target="_blank" rel="noopener"
@@ -600,7 +605,7 @@
 
 
   <!-- JavaScript Application -->
-  <script src="js/app.js?v=20261024_fix_v14"></script>
+  <script src="js/app.js?v=20261205_unified_v1"></script>
 </body>
 
 </html>

@@ -1,2133 +1,1788 @@
-/**
- * EZÜST JOYAS - Enterprise Atelier Administration Controller
- * High-performance, reactive controller driving all 9 modules,
- * custom SVG charts, POS terminal, real-time calculations, and CSV exports.
- */
+"use strict";
 
-// Global State
-let currentView = "dashboard";
-let currentInventorySubTab = "current";
-let currentSalesSubTab = "pos";
-let posCart = []; // Array of { productId, name, sku, priceARS, costARS, image, quantity }
+const AdminState = {
+  user: null,
+  allPermissions: [],
+  roleDefaults: {},
+  categories: [],
+  products: [],
+  inventory: { variants: [], movements: [] },
+  orders: [],
+  customers: [],
+  promotions: [],
+  settings: null,
+  users: [],
+  auditLogs: [],
+  currentView: "dashboard",
+  currentSettingsTab: "general"
+};
 
-// Utility Formatters
+// ----------------------------------------------------------------------------
+// Core Utilities & API Client
+// ----------------------------------------------------------------------------
+function escapeHtml(val) {
+  return String(val ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
 function formatARS(num) {
-  const n = Number(num) || 0;
-  return "$" + Math.round(n).toLocaleString("es-AR");
+  return `$ ${Math.round(Number(num) || 0).toLocaleString("es-AR")}`;
 }
 
-function formatPercent(num) {
-  const n = Number(num) || 0;
-  return `${Math.round(n)}%`;
+function formatDateTime(iso) {
+  if (!iso) return "—";
+  return iso.slice(0, 16).replace("T", " ");
 }
 
-function formatDate(isoStr) {
-  if (!isoStr) return "-";
-  const parts = isoStr.split("T")[0].split("-");
-  if (parts.length === 3) {
-    return `${parts[2]}/${parts[1]}/${parts[0]}`;
-  }
-  return isoStr;
+function hasPerm(perm) {
+  const perms = AdminState.user?.permissions || [];
+  return perms.includes("*") || perms.includes(perm);
 }
 
-// ============================================================================
-// TOAST NOTIFICATION SYSTEM
-// ============================================================================
-function showToast(message, type = "success", duration = 3500) {
+function showToast(msg, type = "success") {
   const container = document.getElementById("adminToastContainer");
   if (!container) return;
-
-  const toast = document.createElement("div");
-  toast.className = `admin-toast ${type}`;
-
-  const iconSvg = type === "success" 
-    ? `<svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>`
-    : type === "danger"
-    ? `<svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>`
-    : `<svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>`;
-
-  toast.innerHTML = `
-    <div style="display: flex; align-items: center; gap: 0.6rem;">
-      <span style="color: ${type === 'danger' ? '#E05353' : type === 'warning' ? '#E5A93C' : '#4E9F76'};">${iconSvg}</span>
-      <span style="color: var(--admin-text-main); font-size: 0.86rem; font-weight: 500;">${message}</span>
-    </div>
-  `;
-
-  container.appendChild(toast);
-
+  const el = document.createElement("div");
+  el.className = `admin-toast ${type}`;
+  el.textContent = msg;
+  container.appendChild(el);
   setTimeout(() => {
-    toast.style.animation = "toastSlideOut 0.3s forwards ease";
-    setTimeout(() => toast.remove(), 300);
-  }, duration);
+    el.style.opacity = "0";
+    el.style.transition = "opacity 0.25s ease";
+    setTimeout(() => el.remove(), 260);
+  }, 3400);
 }
 
-// ============================================================================
-// MODAL CONTROLS
-// ============================================================================
-function openModal(modalId) {
-  const modal = document.getElementById(modalId);
-  if (modal) {
-    modal.classList.add("active");
-    document.body.style.overflow = "hidden";
-  }
-}
-
-function closeModal(modalId) {
-  const modal = document.getElementById(modalId);
-  if (modal) {
-    modal.classList.remove("active");
-    document.body.style.overflow = "";
-  }
-}
-
-// Close modals when clicking backdrop
-document.addEventListener("click", function (e) {
-  if (e.target.classList.contains("admin-modal-backdrop") && e.target.id !== "sidebarBackdrop") {
-    e.target.classList.remove("active");
-    document.body.style.overflow = "";
-  }
-});
-
-// ESC key to close active modal
-document.addEventListener("keydown", function (e) {
-  if (e.key === "Escape") {
-    const activeModal = document.querySelector(".admin-modal-backdrop.active");
-    if (activeModal && activeModal.id !== "sidebarBackdrop") {
-      activeModal.classList.remove("active");
-      document.body.style.overflow = "";
+async function apiFetch(url, options = {}) {
+  const res = await fetch(url, {
+    cache: "no-store",
+    ...options,
+    headers: {
+      ...(options.body ? { "Content-Type": "application/json" } : {}),
+      ...(options.headers || {})
     }
-  }
-});
+  });
 
-// Mobile Sidebar
+  if (res.status === 401) {
+    window.location.replace("/login.html");
+    throw new Error("Sesión expirada.");
+  }
+
+  const contentType = res.headers.get("content-type") || "";
+  const data = contentType.includes("application/json") ? await res.json() : await res.text();
+  if (!res.ok) {
+    throw new Error((data && data.error) || "Error procesando la solicitud.");
+  }
+  return data;
+}
+
+function openModal(id) {
+  const el = document.getElementById(id);
+  if (el) el.classList.add("active");
+}
+
+function closeModal(id) {
+  const el = document.getElementById(id);
+  if (el) el.classList.remove("active");
+}
+
 function toggleSidebar(show) {
-  const sidebar = document.getElementById("adminSidebar");
-  const backdrop = document.getElementById("sidebarBackdrop");
-  const closeBtn = document.getElementById("sidebarCloseBtn");
-  
-  if (show) {
-    sidebar.classList.add("open");
-    backdrop.classList.add("active");
-    if (closeBtn) closeBtn.style.display = "flex";
-  } else {
-    sidebar.classList.remove("open");
-    backdrop.classList.remove("active");
-    if (closeBtn) closeBtn.style.display = "none";
-  }
+  const sb = document.getElementById("adminSidebar");
+  const bd = document.getElementById("sidebarBackdrop");
+  if (!sb || !bd) return;
+  sb.classList.toggle("open", !!show);
+  bd.classList.toggle("active", !!show);
 }
 
-// ============================================================================
-// NAVIGATION & VIEW SWITCHING
-// ============================================================================
-function switchView(viewName, subTab = null) {
-  currentView = viewName;
+async function logoutAdmin() {
+  try {
+    await fetch("/api/auth/logout", { method: "POST" });
+  } catch {}
+  window.location.replace("/login.html");
+}
 
-  // Toggle active class on sidebar items
-  document.querySelectorAll(".sidebar-nav .nav-item").forEach(item => {
-    if (item.getAttribute("data-view") === viewName) {
-      item.classList.add("active");
-    } else {
-      item.classList.remove("active");
-    }
+function applyPermissionsToDOM() {
+  document.querySelectorAll("[data-perm]").forEach(el => {
+    const reqPerm = el.getAttribute("data-perm");
+    el.style.display = hasPerm(reqPerm) ? "" : "none";
   });
-
-  // Toggle view containers
-  document.querySelectorAll(".admin-view").forEach(view => {
-    view.classList.remove("active");
-  });
-
-  const targetView = document.getElementById(`view-${viewName}`);
-  if (targetView) {
-    targetView.classList.add("active");
-  }
-
-  // Update Breadcrumb
-  const breadcrumb = document.getElementById("topbarCurrentViewLabel");
-  if (breadcrumb) {
-    const titles = {
-      dashboard: "Dashboard",
-      sales: "Ventas & Caja",
-      products: "Productos & Catálogo",
-      inventory: "Control de Inventario",
-      purchases: "Compras & Proveedores",
-      finances: "Finanzas & Balance",
-      customers: "Clientes & CRM",
-      reports: "Reportes & Excel",
-      settings: "Configuración & Auditoría"
-    };
-    breadcrumb.textContent = titles[viewName] || "Dashboard";
-  }
-
-  // Close mobile sidebar if open
-  if (window.innerWidth <= 1024) {
-    toggleSidebar(false);
-  }
-
-  // Handle Subtab if passed
-  if (viewName === "sales" && subTab) {
-    switchSalesSubTab(subTab);
-  } else if (viewName === "inventory" && subTab) {
-    switchInventorySubTab(subTab);
-  }
-
-  // Render view data
-  renderCurrentView();
-  window.scrollTo({ top: 0, behavior: "smooth" });
 }
 
-function renderCurrentView() {
-  updateTopbarCashier();
-  updateStockAlertBadge();
+// ----------------------------------------------------------------------------
+// Navigation & Bootstrap
+// ----------------------------------------------------------------------------
+const VIEW_TITLES = {
+  dashboard: "Dashboard",
+  products: "Productos y Catálogo",
+  inventory: "Inventario y Stock",
+  sales: "Ventas y Pedidos",
+  customers: "Clientes",
+  promotions: "Promociones",
+  reports: "Estadísticas y Reportes",
+  settings: "Configuración"
+};
 
-  switch (currentView) {
-    case "dashboard":
-      renderDashboard();
-      break;
-    case "products":
-      renderProductsTable();
-      break;
-    case "inventory":
-      renderInventoryCurrentTable();
-      renderInventoryKardexTable();
-      renderInventoryKPIs();
-      break;
-    case "sales":
-      if (currentSalesSubTab === "pos") {
-        renderPosCatalog();
-        updatePosCustomerSelect();
-      } else if (currentSalesSubTab === "orders") {
-        renderOrdersTable();
-      } else if (currentSalesSubTab === "cash") {
-        renderCashRegister();
-      }
-      break;
-    case "purchases":
-      renderSuppliersTable();
-      renderPurchasesTable();
-      break;
-    case "finances":
-      renderFinancesView();
-      break;
-    case "customers":
-      renderCustomersTable();
-      break;
-    case "reports":
-      updateReportsMetrics();
-      break;
-    case "settings":
-      renderSettingsAndAudit();
-      break;
-  }
-}
-
-// Update Global Cashier status pill in topbar
-function updateTopbarCashier() {
-  const cashReg = window.EzustDB ? window.EzustDB.getCashRegister() : null;
-  const chip = document.getElementById("topbarCashChip");
-  const text = document.getElementById("topbarCashStatusText");
-  if (!chip || !text || !cashReg) return;
-
-  if (cashReg.status === "open") {
-    chip.style.borderColor = "rgba(78, 159, 118, 0.4)";
-    chip.style.background = "rgba(78, 159, 118, 0.08)";
-    text.innerHTML = `Caja Abierta: <strong>${formatARS(cashReg.currentCash)}</strong>`;
-  } else {
-    chip.style.borderColor = "rgba(224, 83, 83, 0.4)";
-    chip.style.background = "rgba(224, 83, 83, 0.08)";
-    text.innerHTML = `Caja Cerrada`;
-  }
-}
-
-// Update Badge in Sidebar
-function updateStockAlertBadge() {
-  if (!window.EzustDB) return;
-  const products = window.EzustDB.getProducts();
-  const lowStockCount = products.filter(p => (p.stock || 0) <= (p.minStock || 3)).length;
-  const badge = document.getElementById("navStockAlertBadge");
-  if (badge) {
-    badge.textContent = lowStockCount;
-    badge.style.display = lowStockCount > 0 ? "inline-block" : "none";
-  }
-}
-
-// ============================================================================
-// 1. DASHBOARD CONTROLLER & SVG CHARTS
-// ============================================================================
-function renderDashboard() {
-  if (!window.EzustDB) return;
-  const summary = window.EzustDB.getFinancialSummary(30);
-
-  // Update KPIs
-  const elTodayRev = document.getElementById("kpiTodayRevenue");
-  const elTodayPill = document.getElementById("kpiTodayCountPill");
-  const elMonthlyRev = document.getElementById("kpiMonthlyRevenue");
-  const elOrdersPill = document.getElementById("kpiOrdersCountPill");
-  const elAvgTicket = document.getElementById("kpiAvgTicketVal");
-  const elNetProfit = document.getElementById("kpiNetProfit");
-  const elNetMarginPill = document.getElementById("kpiNetMarginPill");
-  const elLowStockVal = document.getElementById("kpiLowStockValue");
-
-  if (elTodayRev) elTodayRev.textContent = formatARS(summary.todayRevenue);
-  if (elTodayPill) elTodayPill.textContent = `${summary.todaySalesCount} orden${summary.todaySalesCount === 1 ? '' : 'es'}`;
-  if (elMonthlyRev) elMonthlyRev.textContent = formatARS(summary.totalRevenue);
-  if (elOrdersPill) elOrdersPill.textContent = `${summary.ordersCount} ventas`;
-  if (elAvgTicket) elAvgTicket.textContent = formatARS(summary.avgTicket);
-  if (elNetProfit) elNetProfit.textContent = formatARS(summary.netProfit);
-  if (elNetMarginPill) elNetMarginPill.textContent = `Margen: ${summary.netMarginPercent}%`;
-  if (elLowStockVal) elLowStockVal.textContent = summary.lowStockCount;
-
-  // Render Recent Sales Table
-  const tbody = document.getElementById("dashboardRecentSalesTbody");
-  if (tbody) {
-    const sales = window.EzustDB.getSales().slice(0, 5);
-    if (sales.length === 0) {
-      tbody.innerHTML = `<tr><td colspan="7" style="text-align: center; color: var(--admin-text-muted); padding: 2rem;">No hay ventas registradas aún.</td></tr>`;
-    } else {
-      tbody.innerHTML = sales.map(s => {
-        const itemsSummary = s.items.map(it => `${it.quantity}x ${it.name}`).join(", ");
-        const statusClass = s.status === "Cobrada" ? "active" : "inactive";
-        return `
-          <tr>
-            <td><strong style="color: var(--admin-gold);">${s.id}</strong></td>
-            <td>${formatDate(s.date)} <span style="font-size: 0.72rem; color: var(--admin-text-subtle);">${s.time || ''}</span></td>
-            <td>${s.customerName}</td>
-            <td style="max-width: 240px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;" title="${itemsSummary}">${itemsSummary}</td>
-            <td><span class="status-pill">${s.paymentMethod}</span></td>
-            <td><strong>${formatARS(s.total)}</strong></td>
-            <td><span class="status-pill ${statusClass}">${s.status}</span></td>
-          </tr>
-        `;
-      }).join("");
-    }
-  }
-
-  // Draw Interactive SVG Charts
-  drawSalesTrendChart();
-  drawCategoryDonutChart();
-}
-
-// Dynamic SVG Trend Area & Line Chart
-function drawSalesTrendChart() {
-  const svg = document.getElementById("salesSvgChart");
-  if (!svg || !window.EzustDB) return;
-
-  const sales = window.EzustDB.getSales().filter(s => s.status !== "Reembolsado");
-  
-  // Aggregate sales by date for the last 14 days
-  const daysData = [];
-  const today = new Date();
-  for (let i = 13; i >= 0; i--) {
-    const d = new Date(today);
-    d.setDate(d.getDate() - i);
-    const dateStr = d.toISOString().split("T")[0];
-    const label = `${d.getDate()}/${d.getMonth() + 1}`;
-    
-    const daySales = sales.filter(s => s.date === dateStr);
-    const revenue = daySales.reduce((sum, s) => sum + s.total, 0);
-    const cost = daySales.reduce((sum, s) => sum + s.totalCost, 0);
-
-    daysData.push({ date: dateStr, label, revenue, cost });
-  }
-
-  const maxVal = Math.max(100000, ...daysData.map(d => Math.max(d.revenue, d.cost)));
-  const width = 600;
-  const height = 240;
-  const padLeft = 55;
-  const padRight = 20;
-  const padTop = 20;
-  const padBottom = 35;
-
-  const chartW = width - padLeft - padRight;
-  const chartH = height - padTop - padBottom;
-
-  const getX = idx => padLeft + (idx / (daysData.length - 1)) * chartW;
-  const getY = val => padTop + chartH - (val / maxVal) * chartH;
-
-  // Build Revenue Path Points
-  const revPoints = daysData.map((d, i) => `${getX(i)},${getY(d.revenue)}`);
-  const costPoints = daysData.map((d, i) => `${getX(i)},${getY(d.cost)}`);
-
-  // Area path for Revenue
-  const revAreaPath = `M ${getX(0)},${padTop + chartH} L ${revPoints.join(" L ")} L ${getX(daysData.length - 1)},${padTop + chartH} Z`;
-
-  // Grid lines (3 horizontal lines)
-  let gridLines = "";
-  for (let step = 0; step <= 3; step++) {
-    const yVal = (maxVal / 3) * step;
-    const yPos = getY(yVal);
-    gridLines += `
-      <line x1="${padLeft}" y1="${yPos}" x2="${width - padRight}" y2="${yPos}" stroke="rgba(255,255,255,0.06)" stroke-dasharray="3,3" />
-      <text x="${padLeft - 8}" y="${yPos + 4}" fill="#7D756C" font-size="10" text-anchor="end" font-family="monospace">$${Math.round(yVal / 1000)}k</text>
-    `;
-  }
-
-  // X Axis Labels
-  let xLabels = "";
-  daysData.forEach((d, i) => {
-    if (i % 2 === 0 || i === daysData.length - 1) {
-      xLabels += `<text x="${getX(i)}" y="${height - 10}" fill="#7D756C" font-size="10" text-anchor="middle">${d.label}</text>`;
-    }
-  });
-
-  // Interactive Markers with tooltips
-  let markers = "";
-  daysData.forEach((d, i) => {
-    const rx = getX(i);
-    const ry = getY(d.revenue);
-    if (d.revenue > 0) {
-      markers += `
-        <circle cx="${rx}" cy="${ry}" r="4" fill="#C8A976" stroke="#0B0A09" stroke-width="2">
-          <title>${d.date} &#10;Ventas: $${d.revenue.toLocaleString("es-AR")} &#10;Costo: $${d.cost.toLocaleString("es-AR")}</title>
-        </circle>
-      `;
-    }
-  });
-
-  svg.innerHTML = `
-    <defs>
-      <linearGradient id="revGrad" x1="0%" y1="0%" x2="0%" y2="100%">
-        <stop offset="0%" stop-color="#C8A976" stop-opacity="0.35"/>
-        <stop offset="100%" stop-color="#C8A976" stop-opacity="0.0"/>
-      </linearGradient>
-    </defs>
-    ${gridLines}
-    <path d="${revAreaPath}" fill="url(#revGrad)" />
-    <path d="M ${revPoints.join(" L ")}" fill="none" stroke="#C8A976" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />
-    <path d="M ${costPoints.join(" L ")}" fill="none" stroke="#E05353" stroke-width="2" stroke-linecap="round" stroke-dasharray="4,4" />
-    ${markers}
-    ${xLabels}
-  `;
-}
-
-// Category Donut Chart
-function drawCategoryDonutChart() {
-  const svg = document.getElementById("categorySvgDonut");
-  const legend = document.getElementById("categoryChartLegend");
-  if (!svg || !window.EzustDB) return;
-
-  const products = window.EzustDB.getProducts();
-  const sales = window.EzustDB.getSales().filter(s => s.status !== "Reembolsado");
-
-  // Aggregate by category
-  const categories = [
-    { key: "anillos", label: "Anillos", color: "#C8A976", count: 0 },
-    { key: "aros", label: "Aros", color: "#DFBA73", count: 0 },
-    { key: "collares", label: "Collares", color: "#749B86", count: 0 },
-    { key: "pulseras", label: "Pulseras", color: "#E05353", count: 0 }
-  ];
-
-  // Count from sales or catalog
-  sales.forEach(s => {
-    s.items.forEach(it => {
-      const prod = products.find(p => p.id === it.productId);
-      const cat = (prod && prod.category) ? prod.category.toLowerCase() : "anillos";
-      const match = categories.find(c => cat.includes(c.key));
-      if (match) match.count += it.quantity;
-      else categories[0].count += it.quantity;
-    });
-  });
-
-  const total = categories.reduce((sum, c) => sum + c.count, 0) || 1;
-
-  // Build SVG Donut segments
-  let cumulativePercent = 0;
-  let paths = "";
-
-  function getCoordinatesForPercent(percent) {
-    const x = Math.cos(2 * Math.PI * percent);
-    const y = Math.sin(2 * Math.PI * percent);
-    return [x, y];
-  }
-
-  categories.forEach(cat => {
-    if (cat.count === 0) return;
-    const percent = cat.count / total;
-    const [startX, startY] = getCoordinatesForPercent(cumulativePercent);
-    cumulativePercent += percent;
-    const [endX, endY] = getCoordinatesForPercent(cumulativePercent);
-    const largeArcFlag = percent > 0.5 ? 1 : 0;
-
-    // Radius 35 to 48 (donut ring)
-    const rOuter = 44;
-    const rInner = 28;
-
-    const pathData = [
-      `M ${50 + rOuter * startX} ${50 + rOuter * startY}`,
-      `A ${rOuter} ${rOuter} 0 ${largeArcFlag} 1 ${50 + rOuter * endX} ${50 + rOuter * endY}`,
-      `L ${50 + rInner * endX} ${50 + rInner * endY}`,
-      `A ${rInner} ${rInner} 0 ${largeArcFlag} 0 ${50 + rInner * startX} ${50 + rInner * startY}`,
-      `Z`
-    ].join(" ");
-
-    paths += `<path d="${pathData}" fill="${cat.color}">
-      <title>${cat.label}: ${cat.count} u. (${Math.round(percent * 100)}%)</title>
-    </path>`;
-  });
-
-  svg.innerHTML = `
-    ${paths}
-    <text x="50" y="48" fill="#F4EDE4" font-size="11" font-weight="700" text-anchor="middle" font-family="'Cinzel', serif">${total}</text>
-    <text x="50" y="58" fill="#7D756C" font-size="6" text-anchor="middle">JOYAS</text>
-  `;
-
-  // Update Legend
-  if (legend) {
-    legend.innerHTML = categories.map(c => `
-      <div style="display: flex; align-items: center; gap: 0.4rem;">
-        <span style="width: 8px; height: 8px; border-radius: 50%; background: ${c.color};"></span>
-        <span style="color: var(--admin-text-main);">${c.label} (${Math.round((c.count / total) * 100)}%)</span>
-      </div>
-    `).join("");
-  }
-}
-
-// ============================================================================
-// 2. PRODUCTS MODULE (CRUD, VARIANTS, MARGINS)
-// ============================================================================
-function renderProductsTable() {
-  const tbody = document.getElementById("productsTableBody");
-  if (!tbody || !window.EzustDB) return;
-
-  const search = (document.getElementById("productsSearchInput")?.value || "").toLowerCase().trim();
-  const categoryFilter = document.getElementById("productsCategorySelect")?.value || "all";
-  const stockFilter = document.getElementById("productsStockFilter")?.value || "all";
-  const statusFilter = document.getElementById("productsStatusFilter")?.value || "all";
-
-  let products = window.EzustDB.getProducts();
-
-  // Apply filters
-  if (search) {
-    products = products.filter(p => 
-      (p.name || "").toLowerCase().includes(search) || 
-      (p.sku || "").toLowerCase().includes(search) ||
-      (p.description || "").toLowerCase().includes(search)
-    );
-  }
-
-  if (categoryFilter !== "all") {
-    products = products.filter(p => (p.category || "").toLowerCase() === categoryFilter.toLowerCase());
-  }
-
-  if (stockFilter === "low") {
-    products = products.filter(p => (p.stock || 0) <= (p.minStock || 3));
-  } else if (stockFilter === "out") {
-    products = products.filter(p => (p.stock || 0) === 0);
-  }
-
-  if (statusFilter !== "all") {
-    const isAct = statusFilter === "active";
-    products = products.filter(p => !!p.active === isAct);
-  }
-
-  if (products.length === 0) {
-    tbody.innerHTML = `<tr><td colspan="7" style="text-align: center; color: var(--admin-text-muted); padding: 2.5rem;">No se encontraron piezas con los filtros seleccionados.</td></tr>`;
+function switchView(viewName) {
+  const nav = document.querySelector(`.nav-item[data-view="${viewName}"]`);
+  const reqPerm = nav?.getAttribute("data-perm");
+  if (reqPerm && !hasPerm(reqPerm)) {
+    showToast("No tenés permisos para acceder a este módulo.", "warning");
     return;
   }
 
-  tbody.innerHTML = products.map(p => {
-    const price = p.priceARS || 0;
-    const cost = p.costARS || 0;
-    const profit = price - cost;
-    const margin = price > 0 ? Math.round((profit / price) * 100) : 0;
-    const isLow = (p.stock || 0) <= (p.minStock || 3);
-    const imgSrc = p.image || 'assets/logo-symbol.svg';
+  AdminState.currentView = viewName;
+  document.querySelectorAll(".nav-item").forEach(el => {
+    el.classList.toggle("active", el.getAttribute("data-view") === viewName);
+  });
+  document.querySelectorAll(".admin-view").forEach(sec => {
+    sec.classList.toggle("active", sec.id === `view-${viewName}`);
+  });
 
-    return `
-      <tr>
-        <td>
-          <div style="display: flex; align-items: center; gap: 0.8rem;">
-            <img src="${imgSrc}" alt="${p.name}" class="product-thumb" onerror="this.src='assets/logo-symbol.svg'">
-            <div>
-              <div style="font-weight: 600; color: var(--admin-text-main); font-size: 0.9rem;">${p.name}</div>
-              <div style="font-size: 0.72rem; color: var(--admin-gold); text-transform: uppercase;">${p.category || 'Joyería'}</div>
+  const label = document.getElementById("topbarCurrentViewLabel");
+  if (label) label.textContent = VIEW_TITLES[viewName] || viewName;
+  toggleSidebar(false);
+
+  if (viewName === "dashboard") loadDashboard();
+  else if (viewName === "products") loadProductsModule();
+  else if (viewName === "inventory") loadInventoryModule();
+  else if (viewName === "sales") loadOrders();
+  else if (viewName === "customers") loadCustomers();
+  else if (viewName === "promotions") loadPromotionsModule();
+  else if (viewName === "reports") loadReports();
+  else if (viewName === "settings") loadSettingsModule();
+}
+
+async function initAdminPanel() {
+  try {
+    const me = await apiFetch("/api/auth/me");
+    AdminState.user = me.user;
+    AdminState.allPermissions = me.allPermissions || [];
+    AdminState.roleDefaults = me.roleDefaults || {};
+
+    document.getElementById("sidebarUserName").textContent = me.user.name;
+    document.getElementById("sidebarUserRole").textContent = me.user.role;
+    document.getElementById("sidebarAvatar").textContent = me.user.name.slice(0, 2).toUpperCase();
+
+    applyPermissionsToDOM();
+    initDateDefaults();
+
+    // Load categories & settings silently for modals/dropdowns
+    await Promise.all([refreshCategories(), refreshSettings()]);
+
+    // Open first permitted view
+    const firstAllowed = Array.from(document.querySelectorAll(".nav-item[data-view]"))
+      .find(el => !el.getAttribute("data-perm") || hasPerm(el.getAttribute("data-perm")));
+    switchView(firstAllowed ? firstAllowed.getAttribute("data-view") : "dashboard");
+  } catch (err) {
+    console.error("[AdminInit]", err);
+  }
+}
+
+function initDateDefaults() {
+  const today = new Date().toISOString().slice(0, 10);
+  const d30 = new Date(Date.now() - 29 * 86400000).toISOString().slice(0, 10);
+  const dashS = document.getElementById("dashStartDate");
+  const dashE = document.getElementById("dashEndDate");
+  const repS = document.getElementById("repStartDate");
+  const repE = document.getElementById("repEndDate");
+  if (dashS) dashS.value = d30;
+  if (dashE) dashE.value = today;
+  if (repS) repS.value = d30;
+  if (repE) repE.value = today;
+}
+
+async function refreshCategories() {
+  if (!hasPerm("products.view")) return;
+  const data = await apiFetch("/api/admin/categories");
+  AdminState.categories = data.categories || [];
+  const filterCat = document.getElementById("prodFilterCategory");
+  if (filterCat) {
+    const cur = filterCat.value;
+    filterCat.innerHTML = `<option value="all">Todas las categorías</option>` +
+      AdminState.categories.map(c => `<option value="${escapeHtml(c.slug)}">${escapeHtml(c.name)}</option>`).join("");
+    filterCat.value = cur || "all";
+  }
+}
+
+async function refreshSettings() {
+  if (!hasPerm("settings.view")) return;
+  const data = await apiFetch("/api/admin/settings");
+  AdminState.settings = data.settings;
+}
+
+// ----------------------------------------------------------------------------
+// 1. DASHBOARD
+// ----------------------------------------------------------------------------
+function applyDashboardPreset(val) {
+  if (val === "custom") return;
+  const today = new Date();
+  const endStr = today.toISOString().slice(0, 10);
+  let startStr = endStr;
+
+  if (val === "7") {
+    startStr = new Date(Date.now() - 6 * 86400000).toISOString().slice(0, 10);
+  } else if (val === "30") {
+    startStr = new Date(Date.now() - 29 * 86400000).toISOString().slice(0, 10);
+  } else if (val === "month") {
+    startStr = `${endStr.slice(0, 7)}-01`;
+  }
+
+  document.getElementById("dashStartDate").value = startStr;
+  document.getElementById("dashEndDate").value = endStr;
+  loadDashboard();
+}
+
+async function loadDashboard() {
+  try {
+    const startDate = document.getElementById("dashStartDate")?.value || "";
+    const endDate = document.getElementById("dashEndDate")?.value || "";
+    const qs = new URLSearchParams({ ...(startDate ? { startDate } : {}), ...(endDate ? { endDate } : {}) });
+    const data = await apiFetch(`/api/admin/dashboard?${qs.toString()}`);
+
+    document.getElementById("kpiDailyRevenue").textContent = formatARS(data.kpis.dailyRevenueARS);
+    document.getElementById("kpiDailyOrders").textContent = `${data.kpis.dailyOrdersCount} pedido(s) hoy`;
+    document.getElementById("kpiMonthlyRevenue").textContent = formatARS(data.kpis.monthlyRevenueARS);
+    document.getElementById("kpiMonthlyOrders").textContent = `${data.kpis.monthlyOrdersCount} pedido(s) en el mes`;
+    document.getElementById("kpiPeriodRevenue").textContent = formatARS(data.kpis.periodRevenueARS);
+    document.getElementById("kpiPeriodOrders").textContent = `${data.kpis.periodOrdersCount} pedido(s)`;
+    document.getElementById("kpiAvgTicket").textContent = formatARS(data.kpis.avgTicketARS);
+
+    const totalAlerts = data.kpis.lowStockCount + data.kpis.outOfStockCount;
+    document.getElementById("kpiStockAlerts").textContent = totalAlerts;
+    document.getElementById("kpiLowStockPill").textContent = `${data.kpis.lowStockCount} bajo`;
+    document.getElementById("kpiOutStockPill").textContent = `${data.kpis.outOfStockCount} agotados`;
+    document.getElementById("navStockAlertBadge").textContent = totalAlerts;
+
+    renderSvgSalesChart("dashSalesChartContainer", data.salesSeries);
+    renderCategoryBars("dashCategoryChartContainer", data.popularCategories);
+    renderDashTopProducts(data.topSelling, data.highestDemand);
+    renderDashStockAlerts(data.outOfStockItems, data.lowStockItems);
+  } catch (err) {
+    showToast(err.message, "danger");
+  }
+}
+
+function renderSvgSalesChart(containerId, series) {
+  const container = document.getElementById(containerId);
+  if (!container) return;
+  if (!series || series.length === 0 || series.every(s => s.revenueARS === 0)) {
+    container.innerHTML = `<div class="empty-state-box">Aún no hay ventas registradas en el período seleccionado.</div>`;
+    return;
+  }
+
+  const W = 620, H = 220, padL = 58, padR = 16, padT = 18, padB = 30;
+  const chartW = W - padL - padR;
+  const chartH = H - padT - padB;
+  const maxVal = Math.max(1000, ...series.map(s => s.revenueARS));
+  const stepX = series.length > 1 ? chartW / (series.length - 1) : chartW / 2;
+
+  const points = series.map((s, i) => {
+    const x = series.length === 1 ? padL + chartW / 2 : padL + i * stepX;
+    const y = padT + chartH - (s.revenueARS / maxVal) * chartH;
+    return { x, y, ...s };
+  });
+
+  const linePts = points.map(p => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(" ");
+  const areaPath = `M ${points[0].x.toFixed(1)},${padT + chartH} L ${linePts} L ${points[points.length - 1].x.toFixed(1)},${padT + chartH} Z`;
+
+  const gridLines = [0, 0.5, 1].map(ratio => {
+    const y = padT + chartH - ratio * chartH;
+    const lbl = formatARS(maxVal * ratio);
+    return `<line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="rgba(154,123,84,0.16)" stroke-dasharray="3 3"/>
+            <text x="${padL - 8}" y="${y + 4}" text-anchor="end" font-size="9.5" fill="#8C8275">${escapeHtml(lbl)}</text>`;
+  }).join("");
+
+  const labelStep = Math.max(1, Math.ceil(points.length / 7));
+  const xLabels = points
+    .filter((_, idx) => idx % labelStep === 0 || idx === points.length - 1)
+    .map(p => `<text x="${p.x.toFixed(1)}" y="${H - 8}" text-anchor="middle" font-size="9.5" fill="#8C8275">${p.date.slice(5)}</text>`)
+    .join("");
+
+  const dots = points.map(p =>
+    `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="3.5" fill="#9A7B54" stroke="#FFFFFF" stroke-width="1.5">
+      <title>${p.date}: ${formatARS(p.revenueARS)} (${p.orders} pedido/s)</title>
+    </circle>`
+  ).join("");
+
+  container.innerHTML = `
+    <svg viewBox="0 0 ${W} ${H}" style="width:100%; height:auto; overflow:visible;">
+      <defs>
+        <linearGradient id="ezChartFill_${containerId}" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#C8A976" stop-opacity="0.35"/>
+          <stop offset="100%" stop-color="#C8A976" stop-opacity="0.02"/>
+        </linearGradient>
+      </defs>
+      ${gridLines}
+      <path d="${areaPath}" fill="url(#ezChartFill_${containerId})"/>
+      <polyline points="${linePts}" fill="none" stroke="#9A7B54" stroke-width="2.2"/>
+      ${dots}
+      ${xLabels}
+    </svg>
+  `;
+}
+
+function renderCategoryBars(containerId, categories) {
+  const container = document.getElementById(containerId);
+  if (!container) return;
+  if (!categories || categories.length === 0) {
+    container.innerHTML = `<div class="empty-state-box">Sin movimientos de categorías en este rango.</div>`;
+    return;
+  }
+  const totalRev = categories.reduce((s, c) => s + c.revenueARS, 0) || 1;
+  container.innerHTML = `
+    <div style="display:flex; flex-direction:column; gap:0.8rem; padding-top:0.4rem;">
+      ${categories.map(c => {
+        const pct = Math.round((c.revenueARS / totalRev) * 100);
+        return `
+          <div>
+            <div style="display:flex; justify-content:space-between; font-size:0.8rem; margin-bottom:0.25rem;">
+              <strong style="text-transform:capitalize;">${escapeHtml(c.category)}</strong>
+              <span>${formatARS(c.revenueARS)} (${c.units} u. · ${pct}%)</span>
+            </div>
+            <div style="height:8px; background:var(--bg-ivory); border-radius:99px; overflow:hidden;">
+              <div style="width:${pct}%; height:100%; background:var(--gold-gradient); border-radius:99px;"></div>
             </div>
           </div>
-        </td>
-        <td><code style="color: var(--admin-text-muted);">${p.sku}</code></td>
-        <td>
-          <strong style="color: var(--admin-gold-light);">${formatARS(price)}</strong>
-          <div style="font-size: 0.7rem; color: var(--admin-text-subtle);">Costo: ${formatARS(cost)}</div>
-        </td>
-        <td>
-          <span style="color: var(--admin-success); font-weight: 600;">+${formatARS(profit)}</span>
-          <span style="font-size: 0.72rem; color: var(--admin-text-muted);"> (${margin}%)</span>
-        </td>
-        <td>
-          <span class="status-pill ${isLow ? 'negative' : 'positive'}">
-            ${p.stock || 0} unidades
-          </span>
-          ${isLow ? '<span style="display: block; font-size: 0.68rem; color: var(--admin-danger); margin-top: 2px;">¡Stock Crítico!</span>' : ''}
-        </td>
-        <td>
-          <span class="status-pill ${p.active ? 'active' : 'inactive'}" style="cursor: pointer;" onclick="toggleProductActive('${p.id}')" title="Clic para alternar estado">
-            ${p.active ? 'Activo' : 'Pausado'}
-          </span>
-        </td>
-        <td style="text-align: right;">
-          <div style="display: inline-flex; gap: 0.4rem;">
-            <button class="btn-secondary btn-sm" onclick="openProductModal('${p.id}')" title="Editar Joya">
-              <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
-            </button>
-            <button class="btn-danger btn-sm" onclick="deleteProduct('${p.id}')" title="Eliminar Joya">
-              <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
-            </button>
-          </div>
-        </td>
-      </tr>
-    `;
-  }).join("");
-}
-
-function openProductModal(productId = null) {
-  const form = document.getElementById("productForm");
-  const modalTitle = document.getElementById("modalProductTitle");
-  if (!form) return;
-
-  form.reset();
-
-  // Dynamic Margin Preview listener
-  const priceInput = document.getElementById("prodPrice");
-  const costInput = document.getElementById("prodCost");
-  const updateMarginPreview = () => {
-    const p = Number(priceInput.value) || 0;
-    const c = Number(costInput.value) || 0;
-    const profit = Math.max(0, p - c);
-    const margin = p > 0 ? Math.round((profit / p) * 100) : 0;
-    const elProf = document.getElementById("prodProfitARS");
-    const elMarg = document.getElementById("prodMarginPercent");
-    if (elProf) elProf.textContent = formatARS(profit);
-    if (elMarg) elMarg.textContent = `${margin}%`;
-  };
-
-  priceInput.oninput = updateMarginPreview;
-  costInput.oninput = updateMarginPreview;
-
-  if (productId && window.EzustDB) {
-    const prod = window.EzustDB.getProductById(productId);
-    if (prod) {
-      modalTitle.textContent = "Editar Pieza de Joyería";
-      document.getElementById("prodId").value = prod.id;
-      document.getElementById("prodName").value = prod.name;
-      document.getElementById("prodSku").value = prod.sku || "";
-      document.getElementById("prodCategory").value = prod.category || "anillos";
-      document.getElementById("prodPrice").value = prod.priceARS || 0;
-      document.getElementById("prodCost").value = prod.costARS || 0;
-      document.getElementById("prodStock").value = prod.stock || 0;
-      document.getElementById("prodMinStock").value = prod.minStock || 3;
-      document.getElementById("prodMetals").value = Array.isArray(prod.metals) ? prod.metals.join(", ") : (prod.metals || "");
-      document.getElementById("prodSizes").value = Array.isArray(prod.sizes) ? prod.sizes.join(", ") : (prod.sizes || "");
-      document.getElementById("prodBadge").value = prod.badge || "";
-      document.getElementById("prodImage").value = prod.image || "";
-      document.getElementById("prodDescription").value = prod.description || "";
-      document.getElementById("prodActive").value = String(prod.active !== false);
-
-      updateMarginPreview();
-      openModal("modalProduct");
-      return;
-    }
-  }
-
-  // Create Mode
-  modalTitle.textContent = "Nueva Pieza en Atelier";
-  document.getElementById("prodId").value = "";
-  document.getElementById("prodActive").value = "true";
-  updateMarginPreview();
-  openModal("modalProduct");
-}
-
-function handleProductSubmit(e) {
-  e.preventDefault();
-  if (!window.EzustDB) return;
-
-  const id = document.getElementById("prodId").value;
-  const name = document.getElementById("prodName").value.trim();
-  const sku = document.getElementById("prodSku").value.trim();
-  const category = document.getElementById("prodCategory").value;
-  const priceARS = Number(document.getElementById("prodPrice").value) || 0;
-  const costARS = Number(document.getElementById("prodCost").value) || 0;
-  const stock = Number(document.getElementById("prodStock").value) || 0;
-  const minStock = Number(document.getElementById("prodMinStock").value) || 3;
-  const metalsRaw = document.getElementById("prodMetals").value.trim();
-  const sizesRaw = document.getElementById("prodSizes").value.trim();
-  const badge = document.getElementById("prodBadge").value.trim();
-  const image = document.getElementById("prodImage").value.trim() || "assets/products_hq/ez-real-01_main.jpg";
-  const description = document.getElementById("prodDescription").value.trim();
-  const active = document.getElementById("prodActive").value === "true";
-
-  const metals = metalsRaw ? metalsRaw.split(",").map(m => m.trim()).filter(Boolean) : ["Plata 925"];
-  const sizes = sizesRaw ? sizesRaw.split(",").map(s => s.trim()).filter(Boolean) : [];
-
-  const saved = window.EzustDB.saveProduct({
-    id: id || undefined,
-    name,
-    sku,
-    category,
-    priceARS,
-    costARS,
-    stock,
-    minStock,
-    metals,
-    sizes,
-    badge,
-    image,
-    description,
-    active
-  });
-
-  if (saved) {
-    showToast(`Pieza "${saved.name}" guardada exitosamente.`);
-    closeModal("modalProduct");
-    renderProductsTable();
-    updateStockAlertBadge();
-  } else {
-    showToast("Error al guardar la pieza.", "danger");
-  }
-}
-
-function deleteProduct(productId) {
-  if (!confirm("¿Confirma que desea eliminar esta pieza de joyería del catálogo?")) return;
-  if (!window.EzustDB) return;
-
-  const success = window.EzustDB.deleteProduct(productId);
-  if (success) {
-    showToast("Pieza eliminada correctamente.");
-    renderProductsTable();
-    updateStockAlertBadge();
-  } else {
-    showToast("No se pudo eliminar la pieza.", "danger");
-  }
-}
-
-function toggleProductActive(productId) {
-  if (!window.EzustDB) return;
-  const updated = window.EzustDB.toggleProductStatus(productId);
-  if (updated) {
-    showToast(`Estado de "${updated.name}" cambiado a ${updated.active ? 'Activo' : 'Pausado'}.`);
-    renderProductsTable();
-  }
-}
-
-// ============================================================================
-// 3. INVENTORY MODULE (STOCK CONTROL, KARDEX & ADJUSTMENTS)
-// ============================================================================
-function switchInventorySubTab(subTab) {
-  currentInventorySubTab = subTab;
-  const btnCurrent = document.getElementById("tabBtnStockCurrent");
-  const btnKardex = document.getElementById("tabBtnStockKardex");
-  const contCurrent = document.getElementById("inventoryCurrentContainer");
-  const contKardex = document.getElementById("inventoryKardexContainer");
-
-  if (subTab === "current") {
-    btnCurrent.classList.add("active");
-    btnKardex.classList.remove("active");
-    contCurrent.style.display = "block";
-    contKardex.style.display = "none";
-    renderInventoryCurrentTable();
-  } else {
-    btnCurrent.classList.remove("active");
-    btnKardex.classList.add("active");
-    contCurrent.style.display = "none";
-    contKardex.style.display = "block";
-    renderInventoryKardexTable();
-  }
-}
-
-function renderInventoryKPIs() {
-  if (!window.EzustDB) return;
-  const summary = window.EzustDB.getFinancialSummary();
-
-  const elUnits = document.getElementById("invTotalUnits");
-  const elCost = document.getElementById("invCostValuation");
-  const elRetail = document.getElementById("invRetailValuation");
-  const elLow = document.getElementById("invLowStockCount");
-
-  if (elUnits) elUnits.textContent = `${summary.totalStockUnits} u.`;
-  if (elCost) elCost.textContent = formatARS(summary.inventoryValuationCost);
-  if (elRetail) elRetail.textContent = formatARS(summary.inventoryValuationRetail);
-  if (elLow) elLow.textContent = summary.lowStockCount;
-}
-
-function renderInventoryCurrentTable() {
-  const tbody = document.getElementById("inventoryCurrentTableBody");
-  if (!tbody || !window.EzustDB) return;
-
-  const search = (document.getElementById("inventorySearchInput")?.value || "").toLowerCase().trim();
-  const statusFilter = document.getElementById("inventoryStatusSelect")?.value || "all";
-
-  let products = window.EzustDB.getProducts();
-
-  if (search) {
-    products = products.filter(p => 
-      (p.name || "").toLowerCase().includes(search) || 
-      (p.sku || "").toLowerCase().includes(search)
-    );
-  }
-
-  if (statusFilter === "critical") {
-    products = products.filter(p => (p.stock || 0) <= 2);
-  } else if (statusFilter === "warning") {
-    products = products.filter(p => (p.stock || 0) === 3);
-  } else if (statusFilter === "good") {
-    products = products.filter(p => (p.stock || 0) > 3);
-  }
-
-  if (products.length === 0) {
-    tbody.innerHTML = `<tr><td colspan="7" style="text-align: center; color: var(--admin-text-muted); padding: 2rem;">No hay registros con los filtros seleccionados.</td></tr>`;
-    return;
-  }
-
-  tbody.innerHTML = products.map(p => {
-    const stock = p.stock || 0;
-    const min = p.minStock || 3;
-    const isCritical = stock <= 2;
-    const isWarn = stock <= min;
-    const valuation = (p.costARS || 0) * stock;
-
-    return `
-      <tr>
-        <td>
-          <div style="font-weight: 600; color: var(--admin-text-main);">${p.name}</div>
-          <code style="font-size: 0.72rem; color: var(--admin-gold);">${p.sku}</code>
-        </td>
-        <td style="text-transform: capitalize;">${p.category || 'Joya'}</td>
-        <td>
-          <div style="display: flex; align-items: center; gap: 0.5rem;">
-            <button class="btn-secondary btn-sm" style="padding: 2px 7px;" onclick="quickAdjustStock('${p.id}', -1)" title="Restar 1">-</button>
-            <strong style="font-size: 1rem; color: ${isCritical ? 'var(--admin-danger)' : 'var(--admin-text-main)'};">${stock}</strong>
-            <button class="btn-secondary btn-sm" style="padding: 2px 7px;" onclick="quickAdjustStock('${p.id}', 1)" title="Sumar 1">+</button>
-          </div>
-        </td>
-        <td>${min} u.</td>
-        <td><strong>${formatARS(valuation)}</strong></td>
-        <td>
-          <span class="status-pill ${isCritical ? 'negative' : isWarn ? 'warning' : 'positive'}">
-            ${isCritical ? 'Crítico' : isWarn ? 'Alerta Reposición' : 'Óptimo'}
-          </span>
-        </td>
-        <td style="text-align: right;">
-          <button class="btn-secondary btn-sm" onclick="openStockAdjustModal('${p.id}')">Ajustar</button>
-        </td>
-      </tr>
-    `;
-  }).join("");
-}
-
-function renderInventoryKardexTable() {
-  const tbody = document.getElementById("inventoryKardexTableBody");
-  if (!tbody || !window.EzustDB) return;
-
-  const logs = window.EzustDB.getInventoryLogs();
-  if (logs.length === 0) {
-    tbody.innerHTML = `<tr><td colspan="6" style="text-align: center; color: var(--admin-text-muted); padding: 2.5rem;">Aún no se han registrado movimientos de inventario.</td></tr>`;
-    return;
-  }
-
-  tbody.innerHTML = logs.map(log => {
-    const isPositive = log.quantity > 0;
-    const pillClass = log.type.includes("ENTRADA") ? "positive" : log.type.includes("SALIDA") ? "negative" : "warning";
-
-    return `
-      <tr>
-        <td>${log.timestamp}</td>
-        <td>
-          <div style="font-weight: 500;">${log.productName}</div>
-          <code style="font-size: 0.7rem; color: var(--admin-text-subtle);">${log.sku}</code>
-        </td>
-        <td><span class="status-pill ${pillClass}">${log.type}</span></td>
-        <td>
-          <strong style="color: ${isPositive ? 'var(--admin-success)' : 'var(--admin-danger)'};">
-            ${isPositive ? '+' : ''}${log.quantity} u.
-          </strong>
-        </td>
-        <td>${log.previousStock} &rarr; <strong>${log.newStock} u.</strong></td>
-        <td>${log.reason}</td>
-        <td><span style="font-size: 0.76rem; color: var(--admin-text-muted);">${log.user}</span></td>
-      </tr>
-    `;
-  }).join("");
-}
-
-function quickAdjustStock(productId, delta) {
-  if (!window.EzustDB) return;
-  const reason = delta > 0 ? "Ingreso rápido +1" : "Salida rápida -1";
-  const res = window.EzustDB.adjustStock(productId, delta, reason, delta > 0 ? "AJUSTE_MANUAL" : "SALIDA_AJUSTE");
-  if (res.success) {
-    showToast(`Stock de "${res.product.name}" actualizado a ${res.product.stock} u.`);
-    renderInventoryCurrentTable();
-    renderInventoryKardexTable();
-    renderInventoryKPIs();
-    updateStockAlertBadge();
-  }
-}
-
-function openStockAdjustModal(productId = null) {
-  if (!window.EzustDB) return;
-  const select = document.getElementById("stockAdjustSelectProduct");
-  const products = window.EzustDB.getProducts();
-
-  select.innerHTML = products.map(p => `
-    <option value="${p.id}" ${p.id === productId ? 'selected' : ''}>
-      ${p.name} (${p.sku}) - Stock actual: ${p.stock}
-    </option>
-  `).join("");
-
-  const targetId = productId || (products[0] ? products[0].id : null);
-  updateStockAdjustProductInfo(targetId);
-  openModal("modalStockAdjust");
-}
-
-function updateStockAdjustProductInfo(productId) {
-  if (!window.EzustDB) return;
-  const prod = window.EzustDB.getProductById(productId);
-  const el = document.getElementById("stockAdjustCurrentVal");
-  if (el && prod) {
-    el.textContent = prod.stock;
-  }
-}
-
-function handleStockAdjustSubmit(e) {
-  e.preventDefault();
-  if (!window.EzustDB) return;
-
-  const productId = document.getElementById("stockAdjustSelectProduct").value;
-  const type = document.getElementById("stockAdjustType").value;
-  const qty = Number(document.getElementById("stockAdjustQty").value);
-  const reason = document.getElementById("stockAdjustReason").value.trim();
-
-  if (isNaN(qty) || qty === 0) {
-    showToast("Por favor ingrese una cantidad distinta de cero.", "warning");
-    return;
-  }
-
-  const res = window.EzustDB.adjustStock(productId, qty, reason, type);
-  if (res.success) {
-    showToast(`Ajuste de inventario aplicado: ${res.product.name} quedó en ${res.product.stock} u.`);
-    closeModal("modalStockAdjust");
-    renderInventoryCurrentTable();
-    renderInventoryKardexTable();
-    renderInventoryKPIs();
-    updateStockAlertBadge();
-  } else {
-    showToast(res.error || "Error al ajustar inventario.", "danger");
-  }
-}
-
-// ============================================================================
-// 4. SALES & CASHIER (POS) CONTROLLER
-// ============================================================================
-function switchSalesSubTab(subTab) {
-  currentSalesSubTab = subTab;
-  const btnPos = document.getElementById("salesSubTabPosBtn");
-  const btnOrders = document.getElementById("salesSubTabOrdersBtn");
-  const btnCash = document.getElementById("salesSubTabCashBtn");
-
-  const contPos = document.getElementById("salesPosContainer");
-  const contOrders = document.getElementById("salesOrdersContainer");
-  const contCash = document.getElementById("salesCashContainer");
-
-  btnPos.classList.remove("active");
-  btnOrders.classList.remove("active");
-  btnCash.classList.remove("active");
-
-  contPos.style.display = "none";
-  contOrders.style.display = "none";
-  contCash.style.display = "none";
-
-  if (subTab === "pos") {
-    btnPos.classList.add("active");
-    contPos.style.display = "block";
-    renderPosCatalog();
-    updatePosCustomerSelect();
-  } else if (subTab === "orders") {
-    btnOrders.classList.add("active");
-    contOrders.style.display = "block";
-    renderOrdersTable();
-  } else if (subTab === "cash") {
-    btnCash.classList.add("active");
-    contCash.style.display = "block";
-    renderCashRegister();
-  }
-}
-
-function renderPosCatalog() {
-  const grid = document.getElementById("posProductsGrid");
-  if (!grid || !window.EzustDB) return;
-
-  const search = (document.getElementById("posSearchInput")?.value || "").toLowerCase().trim();
-  const category = document.getElementById("posCategorySelect")?.value || "all";
-
-  let products = window.EzustDB.getProducts().filter(p => p.active !== false);
-
-  if (search) {
-    products = products.filter(p => 
-      (p.name || "").toLowerCase().includes(search) || 
-      (p.sku || "").toLowerCase().includes(search)
-    );
-  }
-
-  if (category !== "all") {
-    products = products.filter(p => (p.category || "").toLowerCase() === category.toLowerCase());
-  }
-
-  if (products.length === 0) {
-    grid.innerHTML = `<div style="grid-column: 1 / -1; text-align: center; padding: 3rem; color: var(--admin-text-muted);">No se encontraron joyas activas.</div>`;
-    return;
-  }
-
-  grid.innerHTML = products.map(p => {
-    const isOut = (p.stock || 0) <= 0;
-    const imgSrc = p.image || 'assets/logo-symbol.svg';
-
-    return `
-      <div class="pos-product-card" onclick="${isOut ? '' : `addToPosCart('${p.id}')`}" style="${isOut ? 'opacity: 0.5; cursor: not-allowed;' : ''}">
-        <img src="${imgSrc}" alt="${p.name}" class="pos-product-thumb" onerror="this.src='assets/logo-symbol.svg'">
-        <div style="font-weight: 600; color: var(--admin-text-main); font-size: 0.85rem; line-height: 1.25; margin-bottom: 0.35rem; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;">${p.name}</div>
-        <div style="font-size: 0.72rem; color: var(--admin-text-subtle); margin-bottom: 0.5rem;">${p.sku}</div>
-        <div style="display: flex; justify-content: space-between; align-items: center; margin-top: auto;">
-          <strong style="color: var(--admin-gold); font-size: 0.95rem;">${formatARS(p.priceARS)}</strong>
-          <span class="status-pill ${isOut ? 'negative' : (p.stock <= p.minStock ? 'warning' : 'positive')}" style="font-size: 0.65rem;">
-            ${isOut ? 'Sin stock' : `${p.stock} u.`}
-          </span>
-        </div>
-      </div>
-    `;
-  }).join("");
-}
-
-function updatePosCustomerSelect() {
-  const select = document.getElementById("posCustomerSelect");
-  if (!select || !window.EzustDB) return;
-
-  const customers = window.EzustDB.getCustomers();
-  select.innerHTML = `
-    <option value="">Cliente Mostrador / Ocasional</option>
-    ${customers.map(c => `
-      <option value="${c.id}">${c.name} (${c.phone || c.city || c.tier})</option>
-    `).join("")}
+        `;
+      }).join("")}
+    </div>
   `;
 }
 
-function addToPosCart(productId) {
-  if (!window.EzustDB) return;
-  const prod = window.EzustDB.getProductById(productId);
-  if (!prod) return;
-
-  if ((prod.stock || 0) <= 0) {
-    showToast("Esta joya no cuenta con stock disponible.", "danger");
+function renderDashTopProducts(topSelling, highestDemand) {
+  const tbody = document.getElementById("dashTopProductsTbody");
+  if (!tbody) return;
+  const map = new Map();
+  for (const d of (highestDemand || [])) {
+    map.set(d.productId, { name: d.name, sold: 0, demand: d.units, revenueARS: d.revenueARS });
+  }
+  for (const s of (topSelling || [])) {
+    const cur = map.get(s.productId) || { name: s.name, sold: 0, demand: s.units, revenueARS: s.revenueARS };
+    cur.sold = s.units;
+    map.set(s.productId, cur);
+  }
+  const rows = Array.from(map.values()).slice(0, 6);
+  if (rows.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="4" class="empty-state-box">Sin ventas registradas en este rango.</td></tr>`;
     return;
   }
-
-  const existing = posCart.find(it => it.productId === productId);
-  if (existing) {
-    if (existing.quantity >= prod.stock) {
-      showToast(`No podés agregar más de ${prod.stock} u. disponibles en stock.`, "warning");
-      return;
-    }
-    existing.quantity += 1;
-  } else {
-    posCart.push({
-      productId: prod.id,
-      name: prod.name,
-      sku: prod.sku,
-      priceARS: prod.priceARS,
-      costARS: prod.costARS || 0,
-      image: prod.image,
-      quantity: 1
-    });
-  }
-
-  renderPosCart();
-  updatePosTotals();
-}
-
-function updatePosCartItemQty(productId, delta) {
-  const item = posCart.find(it => it.productId === productId);
-  if (!item) return;
-
-  const prod = window.EzustDB ? window.EzustDB.getProductById(productId) : null;
-  const maxStock = prod ? prod.stock : 999;
-
-  if (delta > 0 && item.quantity >= maxStock) {
-    showToast(`Límite de stock físico alcanzado (${maxStock} u.)`, "warning");
-    return;
-  }
-
-  item.quantity += delta;
-  if (item.quantity <= 0) {
-    posCart = posCart.filter(it => it.productId !== productId);
-  }
-
-  renderPosCart();
-  updatePosTotals();
-}
-
-function removePosCartItem(productId) {
-  posCart = posCart.filter(it => it.productId !== productId);
-  renderPosCart();
-  updatePosTotals();
-}
-
-function clearPosCart() {
-  posCart = [];
-  renderPosCart();
-  updatePosTotals();
-}
-
-function renderPosCart() {
-  const container = document.getElementById("posCartItemsList");
-  if (!container) return;
-
-  if (posCart.length === 0) {
-    container.innerHTML = `
-      <div style="text-align: center; padding: 3rem 1rem; color: var(--admin-text-muted);">
-        Hacé clic en una joya para agregarla a la orden de venta.
-      </div>
-    `;
-    return;
-  }
-
-  container.innerHTML = posCart.map(item => `
-    <div class="cart-item-row">
-      <img src="${item.image || 'assets/logo-symbol.svg'}" alt="${item.name}" class="cart-item-thumb" onerror="this.src='assets/logo-symbol.svg'">
-      <div class="cart-item-info">
-        <div class="cart-item-title">${item.name}</div>
-        <div class="cart-item-price">${formatARS(item.priceARS)} x ${item.quantity} = <strong>${formatARS(item.priceARS * item.quantity)}</strong></div>
-      </div>
-      <div class="cart-qty-ctrl">
-        <button class="cart-qty-btn" onclick="updatePosCartItemQty('${item.productId}', -1)">-</button>
-        <span style="font-size: 0.82rem; font-weight: 600; min-width: 14px; text-align: center;">${item.quantity}</span>
-        <button class="cart-qty-btn" onclick="updatePosCartItemQty('${item.productId}', 1)">+</button>
-      </div>
-      <button class="btn-danger btn-sm" style="padding: 4px 6px; margin-left: 0.4rem;" onclick="removePosCartItem('${item.productId}')" title="Quitar">
-        &times;
-      </button>
-    </div>
+  tbody.innerHTML = rows.map(r => `
+    <tr>
+      <td><strong>${escapeHtml(r.name)}</strong></td>
+      <td>${r.sold} u.</td>
+      <td>${r.demand} u.</td>
+      <td><strong>${formatARS(r.revenueARS)}</strong></td>
+    </tr>
   `).join("");
 }
 
-function updatePosTotals() {
-  const subtotal = posCart.reduce((sum, it) => sum + (it.priceARS * it.quantity), 0);
-  const discount = Number(document.getElementById("posDiscountInput")?.value) || 0;
-  const grandTotal = Math.max(0, subtotal - discount);
-
-  const elSub = document.getElementById("posSubtotalDisplay");
-  const elDisc = document.getElementById("posDiscountDisplay");
-  const elGrand = document.getElementById("posGrandTotalDisplay");
-
-  if (elSub) elSub.textContent = formatARS(subtotal);
-  if (elDisc) elDisc.textContent = discount > 0 ? `- ${formatARS(discount)}` : "- $0";
-  if (elGrand) elGrand.textContent = formatARS(grandTotal);
-
-  calculatePosChange();
-}
-
-function handlePaymentMethodChange() {
-  const method = document.getElementById("posPaymentMethodSelect")?.value;
-  const cashBox = document.getElementById("posCashChangeBox");
-  if (cashBox) {
-    cashBox.style.display = method === "Efectivo" ? "grid" : "none";
-  }
-}
-
-function calculatePosChange() {
-  const subtotal = posCart.reduce((sum, it) => sum + (it.priceARS * it.quantity), 0);
-  const discount = Number(document.getElementById("posDiscountInput")?.value) || 0;
-  const grandTotal = Math.max(0, subtotal - discount);
-
-  const tendered = Number(document.getElementById("posCashTenderedInput")?.value) || 0;
-  const display = document.getElementById("posCashChangeDisplay");
-
-  if (display) {
-    if (tendered > grandTotal) {
-      display.value = formatARS(tendered - grandTotal);
-      display.style.color = "var(--admin-success)";
-    } else if (tendered === grandTotal && tendered > 0) {
-      display.value = "$0 (Exacto)";
-      display.style.color = "var(--admin-gold)";
-    } else {
-      display.value = "$0";
-      display.style.color = "var(--admin-text-muted)";
-    }
-  }
-}
-
-function processPosSale() {
-  if (posCart.length === 0) {
-    showToast("Agregá al menos una joya a la orden antes de cobrar.", "warning");
+function renderDashStockAlerts(outItems, lowItems) {
+  const tbody = document.getElementById("dashStockAlertsTbody");
+  if (!tbody) return;
+  const combined = [
+    ...(outItems || []).map(x => ({ ...x, status: "out" })),
+    ...(lowItems || []).map(x => ({ ...x, status: "low" }))
+  ].slice(0, 8);
+  if (combined.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="4" class="empty-state-box">Todo el stock está por encima del mínimo configurado.</td></tr>`;
     return;
   }
+  tbody.innerHTML = combined.map(it => `
+    <tr>
+      <td>
+        <strong>${escapeHtml(it.name)}</strong>
+        <div style="font-size:0.72rem; color:var(--ink-muted);">${escapeHtml(it.label)}</div>
+      </td>
+      <td><code>${escapeHtml(it.sku)}</code></td>
+      <td><span class="status-pill ${it.status === "out" ? "negative" : "warning"}">${it.stock} u.</span></td>
+      <td>${it.minStock} u.</td>
+    </tr>
+  `).join("");
+}
 
-  if (!window.EzustDB) return;
-
-  const customerSelect = document.getElementById("posCustomerSelect");
-  const customerId = customerSelect ? customerSelect.value : null;
-  let customerName = "Cliente Mostrador";
-  let customerPhone = "";
-  let customerEmail = "";
-
-  if (customerId) {
-    const cust = window.EzustDB.getCustomers().find(c => c.id === customerId);
-    if (cust) {
-      customerName = cust.name;
-      customerPhone = cust.phone;
-      customerEmail = cust.email;
-    }
-  }
-
-  const paymentMethod = document.getElementById("posPaymentMethodSelect")?.value || "Efectivo";
-  const discount = Number(document.getElementById("posDiscountInput")?.value) || 0;
-
-  const sale = window.EzustDB.createSale({
-    items: posCart.map(it => ({
-      productId: it.productId,
-      name: it.name,
-      sku: it.sku,
-      priceARS: it.priceARS,
-      costARS: it.costARS,
-      quantity: it.quantity
-    })),
-    discount,
-    paymentMethod,
-    customerId,
-    customerName,
-    customerPhone,
-    customerEmail,
-    notes: "Venta registrada desde Terminal POS Atelier"
-  });
-
-  if (sale) {
-    showToast(`Venta #${sale.id} completada exitosamente (${formatARS(sale.total)})!`);
-    
-    // Clear Cart
-    posCart = [];
-    document.getElementById("posDiscountInput").value = "0";
-    if (document.getElementById("posCashTenderedInput")) {
-      document.getElementById("posCashTenderedInput").value = "";
-    }
-    renderPosCart();
-    updatePosTotals();
-    renderPosCatalog(); // Refresh remaining stock
-    updateTopbarCashier();
-    updateStockAlertBadge();
-
-    // Show Printable Receipt Modal
-    viewSaleReceipt(sale.id);
-  } else {
-    showToast("Error al procesar la venta.", "danger");
+// ----------------------------------------------------------------------------
+// 2. PRODUCTS & VARIANTS MODULE
+// ----------------------------------------------------------------------------
+async function loadProductsModule() {
+  try {
+    await refreshCategories();
+    const data = await apiFetch("/api/admin/products");
+    AdminState.products = data.products || [];
+    renderProductsTable();
+  } catch (err) {
+    showToast(err.message, "danger");
   }
 }
 
-function renderOrdersTable() {
-  const tbody = document.getElementById("ordersTableBody");
-  if (!tbody || !window.EzustDB) return;
+function renderProductsTable() {
+  const tbody = document.getElementById("productsTableBody");
+  if (!tbody) return;
 
-  const search = (document.getElementById("ordersSearchInput")?.value || "").toLowerCase().trim();
-  const paymentFilter = document.getElementById("ordersPaymentFilter")?.value || "all";
+  const q = (document.getElementById("prodFilterSearch")?.value || "").trim().toLowerCase();
+  const cat = document.getElementById("prodFilterCategory")?.value || "all";
+  const st = document.getElementById("prodFilterStatus")?.value || "all";
 
-  let sales = window.EzustDB.getSales();
-
-  if (search) {
-    sales = sales.filter(s => 
-      (s.id || "").toLowerCase().includes(search) || 
-      (s.customerName || "").toLowerCase().includes(search)
+  let list = [...AdminState.products];
+  if (q) {
+    list = list.filter(p =>
+      p.name.toLowerCase().includes(q) ||
+      p.sku.toLowerCase().includes(q) ||
+      p.description.toLowerCase().includes(q)
     );
   }
+  if (cat !== "all") list = list.filter(p => p.category === cat);
+  if (st === "published") list = list.filter(p => p.active);
+  else if (st === "draft") list = list.filter(p => !p.active);
+  else if (st === "featured") list = list.filter(p => p.featured);
+  else if (st === "new") list = list.filter(p => p.isNew);
 
-  if (paymentFilter !== "all") {
-    sales = sales.filter(s => (s.paymentMethod || "").toLowerCase().includes(paymentFilter.toLowerCase()));
-  }
-
-  if (sales.length === 0) {
-    tbody.innerHTML = `<tr><td colspan="8" style="text-align: center; color: var(--admin-text-muted); padding: 2.5rem;">No hay ventas registradas.</td></tr>`;
+  if (list.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="8" class="empty-state-box">No se encontraron productos con los filtros actuales.</td></tr>`;
     return;
   }
 
-  tbody.innerHTML = sales.map(s => {
-    const isRefunded = s.status === "Reembolsado";
-    const statusPill = isRefunded ? "negative" : "active";
-    const itemsCount = s.items.reduce((sum, it) => sum + it.quantity, 0);
-
-    return `
-      <tr>
-        <td><strong style="color: var(--admin-gold);">${s.id}</strong></td>
-        <td>${formatDate(s.date)} <span style="font-size: 0.7rem; color: var(--admin-text-subtle);">${s.time || ''}</span></td>
-        <td>${s.customerName}</td>
-        <td>${itemsCount} pieza${itemsCount === 1 ? '' : 's'}</td>
-        <td><span class="status-pill">${s.paymentMethod}</span></td>
-        <td><strong>${formatARS(s.total)}</strong></td>
-        <td><span class="status-pill ${statusPill}">${s.status}</span></td>
-        <td style="text-align: right;">
-          <div style="display: inline-flex; gap: 0.4rem;">
-            <button class="btn-secondary btn-sm" onclick="viewSaleReceipt('${s.id}')" title="Ver Comprobante">
-              <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
-            </button>
-            ${!isRefunded ? `
-              <button class="btn-danger btn-sm" onclick="refundSaleOrder('${s.id}')" title="Anular y Reembolsar">
-                <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>
-              </button>
-            ` : ''}
-          </div>
-        </td>
-      </tr>
-    `;
-  }).join("");
-}
-
-function viewSaleReceipt(orderId) {
-  if (!window.EzustDB) return;
-  const sale = window.EzustDB.getSales().find(s => s.id === orderId);
-  if (!sale) return;
-
-  const settings = window.EzustDB.getSettings();
-
-  document.getElementById("recOrderId").textContent = sale.id;
-  document.getElementById("recDateTime").textContent = `${formatDate(sale.date)} ${sale.time || ''}`;
-  document.getElementById("recCustomer").textContent = sale.customerName;
-  document.getElementById("recSalesperson").textContent = sale.salesperson || "Martín Gallará";
-  document.getElementById("recPayment").textContent = sale.paymentMethod;
-  document.getElementById("recTotalAmount").textContent = formatARS(sale.total);
-
-  if (settings.receiptFooter) {
-    document.getElementById("recFooterText").textContent = settings.receiptFooter;
-  }
-
-  const tbody = document.getElementById("recItemsTbody");
-  if (tbody) {
-    tbody.innerHTML = sale.items.map(it => `
-      <tr>
-        <td>
-          <div style="font-weight: 600;">${it.name}</div>
-          <code style="font-size: 0.7rem; color: #7D756C;">${it.sku}</code>
-        </td>
-        <td style="text-align: center;">${it.quantity}</td>
-        <td style="text-align: right; font-weight: 600;">${formatARS(it.priceARS * it.quantity)}</td>
-      </tr>
-    `).join("");
-  }
-
-  openModal("modalReceipt");
-}
-
-function refundSaleOrder(orderId) {
-  const reason = prompt("Ingrese el motivo de la devolución / reembolso de la orden:", "Cambio de joya o disconformidad");
-  if (!reason) return;
-
-  if (!window.EzustDB) return;
-  const res = window.EzustDB.refundSale(orderId, reason);
-  if (res.success) {
-    showToast(`Orden #${orderId} anulada y stock reincorporado.`);
-    renderOrdersTable();
-    updateTopbarCashier();
-    updateStockAlertBadge();
-  } else {
-    showToast(res.error || "Error al reembolsar.", "danger");
-  }
-}
-
-// Cash Register (Caja) Logic
-function renderCashRegister() {
-  if (!window.EzustDB) return;
-  const reg = window.EzustDB.getCashRegister();
-
-  const elStatus = document.getElementById("cashStatusDisplay");
-  const elOpened = document.getElementById("cashOpenedAtDisplay");
-  const elInit = document.getElementById("cashInitialDisplay");
-  const elCurrent = document.getElementById("cashCurrentDisplay");
-
-  if (elStatus) elStatus.textContent = reg.status === "open" ? "Abierta" : "Cerrada";
-  if (elOpened) elOpened.textContent = reg.openedAt ? `Abierta el ${reg.openedAt}` : "Caja sin abrir";
-  if (elInit) elInit.textContent = formatARS(reg.initialCash);
-  if (elCurrent) elCurrent.textContent = formatARS(reg.currentCash);
-
-  calculateCashDifference();
-}
-
-function calculateCashDifference() {
-  if (!window.EzustDB) return;
-  const reg = window.EzustDB.getCashRegister();
-  const input = document.getElementById("cashPhysicalCountInput");
-  const alertBox = document.getElementById("cashDiffAlertBox");
-  if (!input || !alertBox) return;
-
-  const physical = Number(input.value);
-  if (!input.value) {
-    alertBox.style.display = "none";
-    return;
-  }
-
-  const diff = physical - (reg.currentCash || 0);
-  alertBox.style.display = "block";
-
-  if (diff === 0) {
-    alertBox.style.background = "var(--admin-success-bg)";
-    alertBox.style.color = "var(--admin-success)";
-    alertBox.textContent = "✓ Caja Exacta: Coincide 100% con el sistema.";
-  } else if (diff > 0) {
-    alertBox.style.background = "rgba(78, 159, 118, 0.15)";
-    alertBox.style.color = "var(--admin-success)";
-    alertBox.textContent = `▲ Sobrante de Caja: +${formatARS(diff)} a favor.`;
-  } else {
-    alertBox.style.background = "var(--admin-danger-bg)";
-    alertBox.style.color = "var(--admin-danger)";
-    alertBox.textContent = `▼ Faltante de Caja: ${formatARS(diff)} en contra.`;
-  }
-}
-
-function submitCloseCashRegister() {
-  const physicalInput = document.getElementById("cashPhysicalCountInput");
-  const notesInput = document.getElementById("cashClosingNotesInput");
-  if (!physicalInput || !window.EzustDB) return;
-
-  const count = Number(physicalInput.value);
-  if (isNaN(count)) {
-    showToast("Por favor ingrese el conteo físico de billetes.", "warning");
-    return;
-  }
-
-  const reg = window.EzustDB.closeCashRegister(count, notesInput ? notesInput.value : "");
-  showToast(`Caja cerrada. Diferencia registrada: ${formatARS(reg.difference)}.`);
-  physicalInput.value = "";
-  if (notesInput) notesInput.value = "";
-  renderCashRegister();
-  updateTopbarCashier();
-}
-
-function openReopenCashModal() {
-  const initial = prompt("Ingrese el nuevo fondo de caja inicial en efectivo ($ ARS):", "50000");
-  if (initial === null) return;
-  const amount = Number(initial);
-  if (isNaN(amount) || amount < 0) {
-    showToast("Monto inválido", "danger");
-    return;
-  }
-
-  if (!window.EzustDB) return;
-  window.EzustDB.openCashRegister(amount, "Apertura de turno");
-  showToast(`Caja abierta con fondo inicial de ${formatARS(amount)}.`);
-  renderCashRegister();
-  updateTopbarCashier();
-}
-
-// ============================================================================
-// 5. PURCHASES & SUPPLIERS MODULE
-// ============================================================================
-function renderSuppliersTable() {
-  const tbody = document.getElementById("suppliersTableBody");
-  if (!tbody || !window.EzustDB) return;
-
-  const suppliers = window.EzustDB.getSuppliers();
-  if (suppliers.length === 0) {
-    tbody.innerHTML = `<tr><td colspan="6" style="text-align: center; color: var(--admin-text-muted); padding: 2rem;">No hay proveedores registrados.</td></tr>`;
-    return;
-  }
-
-  tbody.innerHTML = suppliers.map(s => `
+  const canWrite = hasPerm("products.write");
+  tbody.innerHTML = list.map(p => `
     <tr>
-      <td><strong style="color: var(--admin-gold);">${s.name}</strong></td>
-      <td>${s.contact || '-'}</td>
       <td>
-        <a href="https://wa.me/${(s.phone || '').replace(/[^0-9]/g, '')}" target="_blank" style="color: var(--admin-success); text-decoration: none;">
-          ${s.phone || '-'}
-        </a>
+        <div style="display:flex; align-items:center; gap:0.75rem;">
+          <img src="${escapeHtml(p.image || "assets/logo-symbol.svg")}" alt="" class="product-thumb" onerror="this.src='assets/logo-symbol.svg'">
+          <div>
+            <strong>${escapeHtml(p.name)}</strong>
+            ${p.subcategory ? `<div style="font-size:0.72rem; color:var(--ink-muted);">${escapeHtml(p.subcategory)}</div>` : ""}
+          </div>
+        </div>
       </td>
-      <td><span class="status-pill">${s.category || 'Orfebrería'}</span></td>
-      <td>${s.address || '-'}</td>
-      <td style="text-align: right;">
-        <button class="btn-secondary btn-sm" onclick="openSupplierModal('${s.id}')">Editar</button>
+      <td><code>${escapeHtml(p.sku)}</code></td>
+      <td style="text-transform:capitalize;">${escapeHtml(p.category)}</td>
+      <td>
+        <strong>${formatARS(p.finalPriceARS)}</strong>
+        ${p.effectiveDiscountPercent > 0 ? `<div style="font-size:0.71rem; color:var(--status-danger);">-${p.effectiveDiscountPercent}% (Base: ${formatARS(p.priceARS)})</div>` : ""}
+      </td>
+      <td>
+        <span class="status-pill ${p.totalStock <= 0 ? "negative" : (p.hasLowStock ? "warning" : "positive")}">${p.totalStock} u.</span>
+        <div style="font-size:0.7rem; color:var(--ink-muted); margin-top:2px;">${p.variants.length} variante(s)</div>
+      </td>
+      <td>
+        <div style="display:flex; gap:0.3rem; flex-wrap:wrap;">
+          ${p.featured ? `<span class="status-pill info">Destacado</span>` : ""}
+          ${p.isNew ? `<span class="status-pill warning">Novedad</span>` : ""}
+          ${!p.featured && !p.isNew ? `<span style="color:var(--ink-muted); font-size:0.74rem;">—</span>` : ""}
+        </div>
+      </td>
+      <td>
+        <button type="button" class="status-pill ${p.active ? "active" : "inactive"}" style="border:none; cursor:${canWrite ? "pointer" : "default"};"
+          ${canWrite ? `onclick="toggleProductFlag('${escapeHtml(p.id)}', 'active', ${!p.active})"` : ""}>
+          ${p.active ? "Publicado" : "Oculto"}
+        </button>
+      </td>
+      <td style="text-align:right; white-space:nowrap;">
+        ${canWrite ? `
+          <button class="btn-secondary btn-sm" onclick="openProductModal('${escapeHtml(p.id)}')">Editar</button>
+          <button class="btn-danger btn-sm" onclick="deleteProduct('${escapeHtml(p.id)}')">Eliminar</button>
+        ` : `<span style="color:var(--ink-muted); font-size:0.75rem;">Solo lectura</span>`}
       </td>
     </tr>
   `).join("");
 }
 
-function renderPurchasesTable() {
-  const tbody = document.getElementById("purchasesTableBody");
-  if (!tbody || !window.EzustDB) return;
+function populateSubcategoryOptions(catSlug) {
+  const dl = document.getElementById("prodSubcategoryList");
+  if (!dl) return;
+  const cat = AdminState.categories.find(c => c.slug === catSlug);
+  const subs = cat?.subcategories || [];
+  dl.innerHTML = subs.map(s => `<option value="${escapeHtml(s)}">`).join("");
+}
 
-  const purchases = window.EzustDB.getPurchases();
-  if (purchases.length === 0) {
-    tbody.innerHTML = `<tr><td colspan="7" style="text-align: center; color: var(--admin-text-muted); padding: 2rem;">No hay compras registradas.</td></tr>`;
+function addProductVariantRow(v = null) {
+  const container = document.getElementById("prodVariantsContainer");
+  if (!container) return;
+  const row = document.createElement("div");
+  row.className = "variant-row-editor";
+  row.dataset.variantId = v?.id || "";
+  row.innerHTML = `
+    <input type="text" class="form-control var-material" placeholder="Material (Plata 925)" value="${escapeHtml(v?.material || "Plata 925")}">
+    <input type="text" class="form-control var-size" placeholder="Talle/Medida" value="${escapeHtml(v?.size || "Única")}">
+    <input type="text" class="form-control var-model" placeholder="Modelo" value="${escapeHtml(v?.model || "Original Atelier")}">
+    <input type="text" class="form-control var-sku" placeholder="SKU variante" value="${escapeHtml(v?.sku || "")}">
+    <input type="number" min="0" class="form-control var-stock" title="Stock" placeholder="Stock" value="${v ? v.stock : 5}">
+    <input type="number" min="0" class="form-control var-min" title="Stock mínimo" placeholder="Mín" value="${v ? v.minStock : 3}">
+    <input type="number" class="form-control var-delta" title="Diferencia precio ARS" placeholder="Δ $" value="${v ? v.priceDeltaARS : 0}">
+    <button type="button" class="btn-danger btn-sm" onclick="this.parentElement.remove()" title="Quitar variante">✕</button>
+  `;
+  container.appendChild(row);
+}
+
+function openProductModal(productId = null) {
+  const catSel = document.getElementById("prodCategory");
+  catSel.innerHTML = AdminState.categories.map(c => `<option value="${escapeHtml(c.slug)}">${escapeHtml(c.name)}</option>`).join("");
+
+  const container = document.getElementById("prodVariantsContainer");
+  container.innerHTML = "";
+  document.getElementById("productForm").reset();
+  document.getElementById("prodId").value = "";
+
+  if (productId) {
+    const p = AdminState.products.find(x => x.id === productId);
+    if (!p) return;
+    document.getElementById("modalProductTitle").textContent = "Editar Producto";
+    document.getElementById("prodId").value = p.id;
+    document.getElementById("prodName").value = p.name;
+    document.getElementById("prodSku").value = p.sku;
+    catSel.value = p.category;
+    populateSubcategoryOptions(p.category);
+    document.getElementById("prodSubcategory").value = p.subcategory || "";
+    document.getElementById("prodPrice").value = p.priceARS;
+    document.getElementById("prodDiscount").value = p.discountPercent || 0;
+    document.getElementById("prodCost").value = p.costARS || 0;
+    document.getElementById("prodBadge").value = p.badge || "";
+    document.getElementById("prodDescription").value = p.description || "";
+    document.getElementById("prodImage").value = p.image || "";
+    document.getElementById("prodGallery").value = (p.gallery || []).slice(1).join(", ");
+    document.getElementById("prodActive").checked = !!p.active;
+    document.getElementById("prodFeatured").checked = !!p.featured;
+    document.getElementById("prodIsNew").checked = !!p.isNew;
+
+    if (p.variants && p.variants.length) p.variants.forEach(v => addProductVariantRow(v));
+    else addProductVariantRow();
+  } else {
+    document.getElementById("modalProductTitle").textContent = "Nuevo Producto";
+    document.getElementById("prodActive").checked = true;
+    populateSubcategoryOptions(catSel.value);
+    addProductVariantRow();
+  }
+  openModal("modalProduct");
+}
+
+async function handleProductImageUpload(e) {
+  const file = e.target.files?.[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = async () => {
+    try {
+      const res = await apiFetch("/api/admin/upload", {
+        method: "POST",
+        body: JSON.stringify({ dataUrl: reader.result })
+      });
+      const mainInput = document.getElementById("prodImage");
+      if (!mainInput.value.trim()) {
+        mainInput.value = res.url;
+      } else {
+        const galInput = document.getElementById("prodGallery");
+        galInput.value = galInput.value.trim() ? `${galInput.value.trim()}, ${res.url}` : res.url;
+      }
+      showToast("Imagen subida correctamente.");
+    } catch (err) {
+      showToast(err.message, "danger");
+    }
+  };
+  reader.readAsDataURL(file);
+}
+
+async function submitProductForm(e) {
+  e.preventDefault();
+  const id = document.getElementById("prodId").value;
+  const mainImg = document.getElementById("prodImage").value.trim();
+  const extraGallery = document.getElementById("prodGallery").value.split(",").map(s => s.trim()).filter(Boolean);
+  const gallery = Array.from(new Set([mainImg, ...extraGallery].filter(Boolean)));
+
+  const variantEls = Array.from(document.querySelectorAll("#prodVariantsContainer .variant-row-editor"));
+  const variants = variantEls.map(row => ({
+    id: row.dataset.variantId || undefined,
+    material: row.querySelector(".var-material").value.trim() || "Plata 925",
+    size: row.querySelector(".var-size").value.trim() || "Única",
+    model: row.querySelector(".var-model").value.trim() || "Original Atelier",
+    sku: row.querySelector(".var-sku").value.trim(),
+    stock: Number(row.querySelector(".var-stock").value) || 0,
+    minStock: Number(row.querySelector(".var-min").value) || 3,
+    priceDeltaARS: Number(row.querySelector(".var-delta").value) || 0,
+    active: true
+  }));
+
+  const payload = {
+    name: document.getElementById("prodName").value.trim(),
+    sku: document.getElementById("prodSku").value.trim(),
+    category: document.getElementById("prodCategory").value,
+    subcategory: document.getElementById("prodSubcategory").value.trim(),
+    priceARS: Number(document.getElementById("prodPrice").value),
+    discountPercent: Number(document.getElementById("prodDiscount").value) || 0,
+    costARS: Number(document.getElementById("prodCost").value) || 0,
+    badge: document.getElementById("prodBadge").value.trim(),
+    description: document.getElementById("prodDescription").value.trim(),
+    image: mainImg || gallery[0] || "assets/products_hq/ez-real-01_main.jpg",
+    hoverImage: gallery[1] || mainImg || "assets/products_hq/ez-real-01_main.jpg",
+    gallery,
+    active: document.getElementById("prodActive").checked,
+    featured: document.getElementById("prodFeatured").checked,
+    isNew: document.getElementById("prodIsNew").checked,
+    variants
+  };
+
+  try {
+    if (id) {
+      await apiFetch(`/api/admin/products/${encodeURIComponent(id)}`, { method: "PUT", body: JSON.stringify(payload) });
+      showToast("Producto actualizado y sincronizado con la tienda.");
+    } else {
+      await apiFetch("/api/admin/products", { method: "POST", body: JSON.stringify(payload) });
+      showToast("Producto creado y publicado.");
+    }
+    closeModal("modalProduct");
+    await loadProductsModule();
+  } catch (err) {
+    showToast(err.message, "danger");
+  }
+}
+
+async function toggleProductFlag(id, field, value) {
+  try {
+    await apiFetch(`/api/admin/products/${encodeURIComponent(id)}/status`, {
+      method: "PATCH",
+      body: JSON.stringify({ [field]: value })
+    });
+    showToast("Estado actualizado en tienda.");
+    if (AdminState.currentView === "products") await loadProductsModule();
+    else if (AdminState.currentView === "promotions") await loadPromotionsModule();
+  } catch (err) {
+    showToast(err.message, "danger");
+  }
+}
+
+async function deleteProduct(id) {
+  if (!confirm("¿Confirmás eliminar este producto del catálogo?")) return;
+  try {
+    await apiFetch(`/api/admin/products/${encodeURIComponent(id)}`, { method: "DELETE" });
+    showToast("Producto eliminado.");
+    await loadProductsModule();
+  } catch (err) {
+    showToast(err.message, "danger");
+  }
+}
+
+// ----------------------------------------------------------------------------
+// 3. INVENTORY MODULE
+// ----------------------------------------------------------------------------
+function switchInventoryTab(tab) {
+  document.getElementById("invTabStockBtn").classList.toggle("active", tab === "stock");
+  document.getElementById("invTabMovementsBtn").classList.toggle("active", tab === "movements");
+  document.getElementById("invPanelStock").style.display = tab === "stock" ? "block" : "none";
+  document.getElementById("invPanelMovements").style.display = tab === "movements" ? "block" : "none";
+}
+
+async function loadInventoryModule() {
+  try {
+    const data = await apiFetch("/api/admin/inventory");
+    AdminState.inventory = data;
+    renderInventoryTables();
+  } catch (err) {
+    showToast(err.message, "danger");
+  }
+}
+
+function renderInventoryTables() {
+  const tbody = document.getElementById("inventoryVariantsTbody");
+  const movBody = document.getElementById("inventoryMovementsTbody");
+  if (!tbody || !movBody) return;
+
+  const q = (document.getElementById("invSearchInput")?.value || "").trim().toLowerCase();
+  const alertFilter = document.getElementById("invAlertFilter")?.value || "all";
+
+  let vars = [...(AdminState.inventory.variants || [])];
+  if (q) {
+    vars = vars.filter(v =>
+      v.productName.toLowerCase().includes(q) ||
+      v.sku.toLowerCase().includes(q) ||
+      `${v.material} ${v.size} ${v.model}`.toLowerCase().includes(q)
+    );
+  }
+  if (alertFilter === "low") vars = vars.filter(v => v.stock > 0 && v.stock <= v.minStock);
+  else if (alertFilter === "out") vars = vars.filter(v => v.stock <= 0);
+
+  const canWrite = hasPerm("inventory.write");
+  if (vars.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="6" class="empty-state-box">No hay variantes que coincidan con el filtro.</td></tr>`;
+  } else {
+    tbody.innerHTML = vars.map(v => {
+      const statusHtml = v.stock <= 0
+        ? `<span class="status-pill negative">Agotado</span>`
+        : (v.stock <= v.minStock ? `<span class="status-pill warning">Stock Bajo</span>` : `<span class="status-pill positive">Óptimo</span>`);
+      return `
+        <tr>
+          <td>
+            <strong>${escapeHtml(v.productName)}</strong>
+            <div style="font-size:0.74rem; color:var(--ink-muted);">${escapeHtml(v.material)} · Talle/Med: ${escapeHtml(v.size)} · ${escapeHtml(v.model)}</div>
+          </td>
+          <td><code>${escapeHtml(v.sku)}</code></td>
+          <td><strong>${v.stock} u.</strong></td>
+          <td>
+            <span>${v.minStock} u.</span>
+            ${canWrite ? `<button class="btn-secondary btn-sm" style="margin-left:0.35rem;" onclick="updateMinStockPrompt('${escapeHtml(v.id)}', ${v.minStock})">Editar</button>` : ""}
+          </td>
+          <td>${statusHtml}</td>
+          <td style="text-align:right; white-space:nowrap;">
+            ${canWrite ? `
+              <button class="btn-secondary btn-sm" onclick="quickStockDelta('${escapeHtml(v.id)}', -1)">-1</button>
+              <button class="btn-secondary btn-sm" onclick="quickStockDelta('${escapeHtml(v.id)}', 1)">+1</button>
+              <button class="btn-primary btn-sm" onclick="openStockMovementModal('${escapeHtml(v.id)}')">Mov.</button>
+            ` : "—"}
+          </td>
+        </tr>
+      `;
+    }).join("");
+  }
+
+  const movs = AdminState.inventory.movements || [];
+  if (movs.length === 0) {
+    movBody.innerHTML = `<tr><td colspan="8" class="empty-state-box">Sin movimientos de inventario registrados aún.</td></tr>`;
+  } else {
+    movBody.innerHTML = movs.map(m => `
+      <tr>
+        <td>${formatDateTime(m.createdAt)}</td>
+        <td><span class="status-pill ${m.quantityDelta >= 0 ? "positive" : "warning"}">${escapeHtml(m.type)}</span></td>
+        <td>
+          <strong>${escapeHtml(m.productName)}</strong>
+          <div style="font-size:0.72rem; color:var(--ink-muted);">${escapeHtml(m.variantLabel)}</div>
+        </td>
+        <td><code>${escapeHtml(m.sku)}</code></td>
+        <td><strong>${m.quantityDelta >= 0 ? "+" : ""}${m.quantityDelta}</strong></td>
+        <td>${m.previousStock} → <strong>${m.newStock}</strong></td>
+        <td>${escapeHtml(m.reason)}</td>
+        <td>${escapeHtml(m.userName)}</td>
+      </tr>
+    `).join("");
+  }
+}
+
+function openStockMovementModal(variantId = null) {
+  const sel = document.getElementById("movVariantId");
+  const vars = AdminState.inventory.variants || [];
+  sel.innerHTML = vars.map(v =>
+    `<option value="${escapeHtml(v.id)}">${escapeHtml(v.productName)} (${escapeHtml(v.size)} · ${escapeHtml(v.sku)}) — Stock: ${v.stock}</option>`
+  ).join("");
+  if (variantId) sel.value = variantId;
+  document.getElementById("movQuantity").value = 1;
+  document.getElementById("movReason").value = "";
+  openModal("modalStockMovement");
+}
+
+async function submitStockMovement(e) {
+  e.preventDefault();
+  const type = document.getElementById("movType").value;
+  const val = Number(document.getElementById("movQuantity").value);
+  const payload = {
+    variantId: document.getElementById("movVariantId").value,
+    type,
+    quantity: type === "AJUSTE" ? 0 : val,
+    newStockExact: type === "AJUSTE" ? val : undefined,
+    reason: document.getElementById("movReason").value.trim()
+  };
+
+  try {
+    await apiFetch("/api/admin/inventory/movements", { method: "POST", body: JSON.stringify(payload) });
+    showToast("Movimiento de stock registrado.");
+    closeModal("modalStockMovement");
+    await loadInventoryModule();
+  } catch (err) {
+    showToast(err.message, "danger");
+  }
+}
+
+async function quickStockDelta(variantId, delta) {
+  try {
+    await apiFetch("/api/admin/inventory/movements", {
+      method: "POST",
+      body: JSON.stringify({
+        variantId,
+        type: delta > 0 ? "ENTRADA" : "SALIDA",
+        quantity: Math.abs(delta),
+        reason: "Ajuste rápido desde inventario"
+      })
+    });
+    showToast("Stock actualizado.");
+    await loadInventoryModule();
+  } catch (err) {
+    showToast(err.message, "danger");
+  }
+}
+
+async function updateMinStockPrompt(variantId, currentMin) {
+  const raw = prompt("Ingresá el nuevo umbral de stock mínimo para alerta:", String(currentMin));
+  if (raw === null) return;
+  const minStock = Math.max(0, Math.round(Number(raw)));
+  if (!Number.isFinite(minStock)) return;
+  try {
+    await apiFetch("/api/admin/inventory/min-stock", {
+      method: "PATCH",
+      body: JSON.stringify({ variantId, minStock })
+    });
+    showToast("Alerta de stock mínimo actualizada.");
+    await loadInventoryModule();
+  } catch (err) {
+    showToast(err.message, "danger");
+  }
+}
+
+// ----------------------------------------------------------------------------
+// 4. ORDERS & MANUAL SALES
+// ----------------------------------------------------------------------------
+async function loadOrders() {
+  try {
+    const qs = new URLSearchParams({
+      search: document.getElementById("ordersSearchInput")?.value.trim() || "",
+      channel: document.getElementById("ordersChannelFilter")?.value || "all",
+      orderStatus: document.getElementById("ordersStatusFilter")?.value || "all",
+      paymentStatus: document.getElementById("ordersPaymentFilter")?.value || "all"
+    });
+    const data = await apiFetch(`/api/admin/orders?${qs.toString()}`);
+    AdminState.orders = data.orders || [];
+    renderOrdersTable();
+  } catch (err) {
+    showToast(err.message, "danger");
+  }
+}
+
+function getOrderBadgeClass(st) {
+  if (["entregado", "pagado", "confirmado"].includes(st)) return "positive";
+  if (["cancelado", "devuelto", "fallido", "reembolsado"].includes(st)) return "negative";
+  if (["preparando", "enviado"].includes(st)) return "info";
+  return "warning";
+}
+
+function renderOrdersTable() {
+  const tbody = document.getElementById("ordersTableBody");
+  if (!tbody) return;
+  const list = AdminState.orders;
+  if (list.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="9" class="empty-state-box">No hay pedidos registrados aún con estos filtros.</td></tr>`;
     return;
   }
 
-  tbody.innerHTML = purchases.map(p => {
-    const itemsSummary = p.items.map(it => `${it.quantity}x ${it.productName || 'Joya'}`).join(", ");
-    return `
-      <tr>
-        <td><strong style="color: var(--admin-gold);">${p.invoiceNumber || p.id}</strong></td>
-        <td>${formatDate(p.date)}</td>
-        <td>${p.supplierName}</td>
-        <td>${itemsSummary}</td>
-        <td><strong style="color: var(--admin-danger);">${formatARS(p.total)}</strong></td>
-        <td><span class="status-pill positive">${p.status}</span></td>
-        <td><span style="font-size: 0.74rem; color: var(--admin-text-muted);">${p.registeredBy}</span></td>
-      </tr>
-    `;
-  }).join("");
+  const channelLabel = { tienda_online: "Tienda Online", whatsapp: "WhatsApp", presencial: "Presencial" };
+  tbody.innerHTML = list.map(o => `
+    <tr>
+      <td><strong>${escapeHtml(o.id)}</strong></td>
+      <td>${formatDateTime(o.createdAt)}</td>
+      <td><span class="status-pill neutral">${escapeHtml(channelLabel[o.channel] || o.channel)}</span></td>
+      <td>
+        <strong>${escapeHtml(o.customerName)}</strong>
+        <div style="font-size:0.72rem; color:var(--ink-muted);">${escapeHtml(o.customerPhone || o.customerEmail || "Sin contacto")}</div>
+      </td>
+      <td>${o.items.reduce((s, it) => s + it.quantity, 0)} u.</td>
+      <td><strong>${formatARS(o.totalARS)}</strong></td>
+      <td>
+        <span class="status-pill ${getOrderBadgeClass(o.paymentStatus)}">${escapeHtml(o.paymentStatus)}</span>
+        <div style="font-size:0.71rem; color:var(--ink-muted);">${escapeHtml(o.paymentMethod)}</div>
+      </td>
+      <td><span class="status-pill ${getOrderBadgeClass(o.orderStatus)}">${escapeHtml(o.orderStatus)}</span></td>
+      <td style="text-align:right;">
+        <button class="btn-secondary btn-sm" onclick="openOrderDetail('${escapeHtml(o.id)}')">Gestionar</button>
+      </td>
+    </tr>
+  `).join("");
 }
 
-function openSupplierModal(supplierId = null) {
-  const form = document.getElementById("supplierForm");
-  const modalTitle = document.getElementById("modalSupplierTitle");
-  if (!form) return;
-  form.reset();
+async function openManualOrderModal() {
+  if (AdminState.products.length === 0) {
+    const pData = await apiFetch("/api/admin/products");
+    AdminState.products = pData.products || [];
+  }
+  if (!AdminState.settings) await refreshSettings();
 
-  if (supplierId && window.EzustDB) {
-    const sup = window.EzustDB.getSuppliers().find(s => s.id === supplierId);
-    if (sup) {
-      modalTitle.textContent = "Editar Proveedor / Taller";
-      document.getElementById("supplierId").value = sup.id;
-      document.getElementById("supName").value = sup.name;
-      document.getElementById("supContact").value = sup.contact || "";
-      document.getElementById("supPhone").value = sup.phone || "";
-      document.getElementById("supEmail").value = sup.email || "";
-      document.getElementById("supCategory").value = sup.category || "";
-      document.getElementById("supAddress").value = sup.address || "";
-      openModal("modalSupplier");
-      return;
+  const paySel = document.getElementById("manPaymentMethod");
+  const shipSel = document.getElementById("manShippingMethod");
+  const pMethods = AdminState.settings?.paymentMethods || [];
+  const sMethods = AdminState.settings?.shippingMethods || [];
+  paySel.innerHTML = pMethods.map(m => `<option value="${escapeHtml(m.id)}">${escapeHtml(m.name)}</option>`).join("");
+  shipSel.innerHTML = sMethods.map(m => `<option value="${escapeHtml(m.id)}">${escapeHtml(m.name)}</option>`).join("");
+
+  document.getElementById("manCustName").value = "";
+  document.getElementById("manCustPhone").value = "";
+  document.getElementById("manCustEmail").value = "";
+  document.getElementById("manDiscountARS").value = "0";
+  document.getElementById("manNotes").value = "";
+  document.getElementById("manItemsContainer").innerHTML = "";
+  addManualOrderItemRow();
+  openModal("modalManualOrder");
+}
+
+function addManualOrderItemRow() {
+  const container = document.getElementById("manItemsContainer");
+  const options = [];
+  for (const p of AdminState.products) {
+    for (const v of (p.variants || [])) {
+      options.push({
+        productId: p.id,
+        variantId: v.id,
+        label: `${p.name} — ${v.material} / ${v.size} (Stock: ${v.stock}) · ${formatARS(p.finalPriceARS + (v.priceDeltaARS || 0))}`
+      });
     }
   }
 
-  modalTitle.textContent = "Nuevo Proveedor / Taller";
-  document.getElementById("supplierId").value = "";
-  openModal("modalSupplier");
+  const row = document.createElement("div");
+  row.style.cssText = "display:grid; grid-template-columns:1fr 90px 36px; gap:0.45rem; align-items:center;";
+  row.innerHTML = `
+    <select class="form-control man-item-variant">
+      ${options.map(o => `<option value="${escapeHtml(o.productId)}|${escapeHtml(o.variantId)}">${escapeHtml(o.label)}</option>`).join("")}
+    </select>
+    <input type="number" min="1" value="1" class="form-control man-item-qty">
+    <button type="button" class="btn-danger btn-sm" onclick="this.parentElement.remove()">✕</button>
+  `;
+  container.appendChild(row);
 }
 
-function handleSupplierSubmit(e) {
+async function submitManualOrder(e) {
   e.preventDefault();
-  if (!window.EzustDB) return;
-
-  const id = document.getElementById("supplierId").value;
-  const name = document.getElementById("supName").value.trim();
-  const contact = document.getElementById("supContact").value.trim();
-  const phone = document.getElementById("supPhone").value.trim();
-  const email = document.getElementById("supEmail").value.trim();
-  const category = document.getElementById("supCategory").value.trim();
-  const address = document.getElementById("supAddress").value.trim();
-
-  const saved = window.EzustDB.saveSupplier({ id: id || undefined, name, contact, phone, email, category, address });
-  if (saved) {
-    showToast(`Proveedor "${saved.name}" guardado.`);
-    closeModal("modalSupplier");
-    renderSuppliersTable();
-  }
-}
-
-function openPurchaseModal() {
-  if (!window.EzustDB) return;
-  const supSelect = document.getElementById("purchaseSupplierSelect");
-  const prodSelect = document.getElementById("purchaseProductSelect");
-
-  const suppliers = window.EzustDB.getSuppliers();
-  const products = window.EzustDB.getProducts();
-
-  supSelect.innerHTML = suppliers.map(s => `<option value="${s.id}">${s.name} (${s.category})</option>`).join("");
-  prodSelect.innerHTML = products.map(p => `<option value="${p.id}" data-cost="${p.costARS || 0}">${p.name} (${p.sku})</option>`).join("");
-
-  prodSelect.onchange = () => {
-    const opt = prodSelect.options[prodSelect.selectedIndex];
-    const cost = opt.getAttribute("data-cost") || 0;
-    document.getElementById("purchaseUnitCost").value = cost;
-  };
-
-  if (products[0]) {
-    document.getElementById("purchaseUnitCost").value = products[0].costARS || 0;
+  const rows = Array.from(document.querySelectorAll("#manItemsContainer > div"));
+  if (rows.length === 0) {
+    showToast("Agregá al menos un producto.", "warning");
+    return;
   }
 
-  openModal("modalPurchase");
-}
-
-function handlePurchaseSubmit(e) {
-  e.preventDefault();
-  if (!window.EzustDB) return;
-
-  const supplierSelect = document.getElementById("purchaseSupplierSelect");
-  const supplierId = supplierSelect.value;
-  const supplierName = supplierSelect.options[supplierSelect.selectedIndex].text;
-  const invoiceNumber = document.getElementById("purchaseInvoice").value.trim();
-
-  const prodSelect = document.getElementById("purchaseProductSelect");
-  const productId = prodSelect.value;
-  const prod = window.EzustDB.getProductById(productId);
-
-  const quantity = Number(document.getElementById("purchaseQty").value) || 1;
-  const costARS = Number(document.getElementById("purchaseUnitCost").value) || 0;
-  const notes = document.getElementById("purchaseNotes").value.trim();
-
-  const purchase = window.EzustDB.createPurchase({
-    supplierId,
-    supplierName,
-    invoiceNumber,
-    items: [{
+  const items = rows.map(r => {
+    const [productId, variantId] = r.querySelector(".man-item-variant").value.split("|");
+    return {
       productId,
-      productName: prod ? prod.name : "Joya",
-      sku: prod ? prod.sku : "EZ-001",
-      quantity,
-      costARS
-    }],
-    notes
+      variantId,
+      quantity: Math.max(1, Number(r.querySelector(".man-item-qty").value) || 1)
+    };
   });
 
-  if (purchase) {
-    showToast(`Compra #${purchase.id} registrada. Stock actualizado (+${quantity} u.)!`);
-    closeModal("modalPurchase");
-    renderPurchasesTable();
-    updateStockAlertBadge();
+  const payload = {
+    channel: document.getElementById("manChannel").value,
+    customerName: document.getElementById("manCustName").value.trim(),
+    customerPhone: document.getElementById("manCustPhone").value.trim(),
+    customerEmail: document.getElementById("manCustEmail").value.trim(),
+    paymentMethodId: document.getElementById("manPaymentMethod").value,
+    paymentStatus: document.getElementById("manPaymentStatus").value,
+    orderStatus: document.getElementById("manOrderStatus").value,
+    shippingMethodId: document.getElementById("manShippingMethod").value,
+    manualDiscountARS: Number(document.getElementById("manDiscountARS").value) || 0,
+    notes: document.getElementById("manNotes").value.trim(),
+    items
+  };
+
+  try {
+    const res = await apiFetch("/api/admin/orders/manual", { method: "POST", body: JSON.stringify(payload) });
+    showToast(`Venta ${res.order.id} registrada correctamente.`);
+    closeModal("modalManualOrder");
+    await loadOrders();
+  } catch (err) {
+    showToast(err.message, "danger");
   }
 }
 
-// ============================================================================
-// 6. FINANCES & OPERATING EXPENSES MODULE
-// ============================================================================
-function renderFinancesView() {
-  if (!window.EzustDB) return;
-  const summary = window.EzustDB.getFinancialSummary(30);
+async function openOrderDetail(orderId) {
+  try {
+    const { order } = await apiFetch(`/api/admin/orders/${encodeURIComponent(orderId)}`);
+    document.getElementById("modalOrderDetailTitle").textContent = `Pedido #${order.id}`;
+    const canWrite = hasPerm("orders.write");
 
-  const elRev = document.getElementById("finTotalRevenue");
-  const elCogs = document.getElementById("finTotalCOGS");
-  const elGross = document.getElementById("finGrossProfit");
-  const elGrossMargin = document.getElementById("finGrossMarginPercent");
-  const elExp = document.getElementById("finOperatingExpenses");
-  const elNetBig = document.getElementById("finNetProfitBig");
-  const elNetMargin = document.getElementById("finNetMarginPercent");
+    document.getElementById("modalOrderDetailBody").innerHTML = `
+      <div class="form-grid-2" style="background:var(--bg-ivory); padding:0.85rem; border-radius:var(--radius-sm);">
+        <div>
+          <div style="font-size:0.72rem; color:var(--ink-muted);">CLIENTE</div>
+          <strong>${escapeHtml(order.customerName)}</strong>
+          <div style="font-size:0.78rem;">${escapeHtml(order.customerPhone || "")} ${escapeHtml(order.customerEmail || "")}</div>
+          <div style="font-size:0.78rem; color:var(--ink-secondary);">${escapeHtml(order.shippingAddress || "Sin dirección")}</div>
+        </div>
+        <div>
+          <div style="font-size:0.72rem; color:var(--ink-muted);">OPERACIÓN</div>
+          <div>Canal: <strong>${escapeHtml(order.channel)}</strong></div>
+          <div>Pago: <strong>${escapeHtml(order.paymentMethod)}</strong></div>
+          <div>Envío: <strong>${escapeHtml(order.shippingMethod)}</strong> (${formatARS(order.shippingCostARS)})</div>
+        </div>
+      </div>
 
-  if (elRev) elRev.textContent = formatARS(summary.totalRevenue);
-  if (elCogs) elCogs.textContent = formatARS(summary.totalCOGS);
-  if (elGross) elGross.textContent = formatARS(summary.grossProfit);
-  if (elGrossMargin) elGrossMargin.textContent = `${summary.grossMarginPercent}%`;
-  if (elExp) elExp.textContent = formatARS(summary.totalOperatingExpenses);
-  if (elNetBig) elNetBig.textContent = formatARS(summary.netProfit);
-  if (elNetMargin) elNetMargin.textContent = `${summary.netMarginPercent}%`;
+      <div class="table-responsive">
+        <table class="admin-table">
+          <thead><tr><th>Producto</th><th>Variante</th><th>Cant.</th><th>Precio Unit.</th><th>Total</th></tr></thead>
+          <tbody>
+            ${order.items.map(it => `
+              <tr>
+                <td><strong>${escapeHtml(it.productName)}</strong><div style="font-size:0.71rem; color:var(--ink-muted);">${escapeHtml(it.sku)}</div></td>
+                <td>${escapeHtml(it.variantLabel)}</td>
+                <td>${it.quantity}</td>
+                <td>${formatARS(it.unitPriceARS)}</td>
+                <td><strong>${formatARS(it.lineTotalARS)}</strong></td>
+              </tr>
+            `).join("")}
+          </tbody>
+        </table>
+      </div>
 
-  // Render Expenses Table
-  const tbody = document.getElementById("expensesTableBody");
+      <div style="display:flex; justify-content:flex-end; gap:1.5rem; font-size:0.86rem;">
+        <span>Subtotal: <strong>${formatARS(order.subtotalARS)}</strong></span>
+        <span>Descuento: <strong>-${formatARS(order.discountARS)}</strong></span>
+        <span>Total: <strong style="font-size:1.05rem; color:var(--gold-dark);">${formatARS(order.totalARS)}</strong></span>
+      </div>
+
+      ${canWrite ? `
+        <div style="border-top:1px solid var(--border-light); padding-top:0.9rem;">
+          <div class="form-grid-2">
+            <div class="form-group">
+              <label>Estado del Pedido (Cancelar/Devolver repone stock automáticamente)</label>
+              <select id="detOrderStatus" class="form-control">
+                ${["pendiente","confirmado","preparando","enviado","entregado","cancelado","devuelto"].map(st =>
+                  `<option value="${st}" ${order.orderStatus === st ? "selected" : ""}>${st}</option>`
+                ).join("")}
+              </select>
+            </div>
+            <div class="form-group">
+              <label>Estado del Pago</label>
+              <select id="detPaymentStatus" class="form-control">
+                ${["pendiente","pagado","reembolsado","fallido"].map(st =>
+                  `<option value="${st}" ${order.paymentStatus === st ? "selected" : ""}>${st}</option>`
+                ).join("")}
+              </select>
+            </div>
+          </div>
+          <div class="form-group" style="margin-top:0.65rem;">
+            <label>Notas</label>
+            <input id="detOrderNotes" class="form-control" value="${escapeHtml(order.notes || "")}">
+          </div>
+          <div style="text-align:right; margin-top:0.85rem;">
+            <button type="button" class="btn-primary" onclick="submitOrderStatusUpdate('${escapeHtml(order.id)}')">Guardar Cambios de Estado</button>
+          </div>
+        </div>
+      ` : ""}
+    `;
+    openModal("modalOrderDetail");
+  } catch (err) {
+    showToast(err.message, "danger");
+  }
+}
+
+async function submitOrderStatusUpdate(orderId) {
+  try {
+    await apiFetch(`/api/admin/orders/${encodeURIComponent(orderId)}/status`, {
+      method: "PATCH",
+      body: JSON.stringify({
+        orderStatus: document.getElementById("detOrderStatus").value,
+        paymentStatus: document.getElementById("detPaymentStatus").value,
+        notes: document.getElementById("detOrderNotes").value.trim()
+      })
+    });
+    showToast("Pedido actualizado correctamente.");
+    closeModal("modalOrderDetail");
+    await loadOrders();
+  } catch (err) {
+    showToast(err.message, "danger");
+  }
+}
+
+// ----------------------------------------------------------------------------
+// 5. CUSTOMERS MODULE
+// ----------------------------------------------------------------------------
+async function loadCustomers() {
+  try {
+    const qs = new URLSearchParams({
+      search: document.getElementById("custSearchInput")?.value.trim() || "",
+      filter: document.getElementById("custTypeFilter")?.value || "all"
+    });
+    const data = await apiFetch(`/api/admin/customers?${qs.toString()}`);
+    AdminState.customers = data.customers || [];
+    renderCustomersTable();
+  } catch (err) {
+    showToast(err.message, "danger");
+  }
+}
+
+function renderCustomersTable() {
+  const tbody = document.getElementById("customersTableBody");
+  if (!tbody) return;
+  const list = AdminState.customers;
+  if (list.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="7" class="empty-state-box">No hay clientes registrados aún.</td></tr>`;
+    return;
+  }
+  const canWrite = hasPerm("customers.write");
+  tbody.innerHTML = list.map(c => `
+    <tr>
+      <td><strong>${escapeHtml(c.name)}</strong></td>
+      <td>
+        <div>${escapeHtml(c.phone || "—")}</div>
+        <div style="font-size:0.72rem; color:var(--ink-muted);">${escapeHtml(c.email || "")}</div>
+      </td>
+      <td>${escapeHtml(c.city || "—")}</td>
+      <td>${c.ordersCount}</td>
+      <td><strong>${formatARS(c.totalSpent)}</strong></td>
+      <td><span class="status-pill ${c.isRecurrent ? "positive" : "info"}">${c.isRecurrent ? "Recurrente" : "Nuevo"}</span></td>
+      <td style="text-align:right; white-space:nowrap;">
+        <button class="btn-secondary btn-sm" onclick="viewCustomerHistory('${escapeHtml(c.id)}')">Historial</button>
+        ${canWrite ? `<button class="btn-secondary btn-sm" onclick="openCustomerModal('${escapeHtml(c.id)}')">Editar</button>` : ""}
+      </td>
+    </tr>
+  `).join("");
+}
+
+function openCustomerModal(id = null) {
+  document.getElementById("custId").value = "";
+  document.getElementById("custName").value = "";
+  document.getElementById("custPhone").value = "";
+  document.getElementById("custEmail").value = "";
+  document.getElementById("custCity").value = "";
+  document.getElementById("custAddress").value = "";
+  document.getElementById("custNotes").value = "";
+  document.getElementById("modalCustomerTitle").textContent = id ? "Editar Cliente" : "Nuevo Cliente";
+
+  if (id) {
+    const c = AdminState.customers.find(x => x.id === id);
+    if (c) {
+      document.getElementById("custId").value = c.id;
+      document.getElementById("custName").value = c.name;
+      document.getElementById("custPhone").value = c.phone || "";
+      document.getElementById("custEmail").value = c.email || "";
+      document.getElementById("custCity").value = c.city || "";
+      document.getElementById("custAddress").value = c.address || "";
+      document.getElementById("custNotes").value = c.notes || "";
+    }
+  }
+  openModal("modalCustomer");
+}
+
+async function submitCustomerForm(e) {
+  e.preventDefault();
+  const id = document.getElementById("custId").value;
+  const payload = {
+    name: document.getElementById("custName").value.trim(),
+    phone: document.getElementById("custPhone").value.trim(),
+    email: document.getElementById("custEmail").value.trim(),
+    city: document.getElementById("custCity").value.trim(),
+    address: document.getElementById("custAddress").value.trim(),
+    notes: document.getElementById("custNotes").value.trim()
+  };
+
+  try {
+    if (id) await apiFetch(`/api/admin/customers/${encodeURIComponent(id)}`, { method: "PUT", body: JSON.stringify(payload) });
+    else await apiFetch("/api/admin/customers", { method: "POST", body: JSON.stringify(payload) });
+    showToast("Cliente guardado.");
+    closeModal("modalCustomer");
+    await loadCustomers();
+  } catch (err) {
+    showToast(err.message, "danger");
+  }
+}
+
+async function viewCustomerHistory(id) {
+  try {
+    const { customer } = await apiFetch(`/api/admin/customers/${encodeURIComponent(id)}`);
+    document.getElementById("modalCustDetailTitle").textContent = customer.name;
+    document.getElementById("modalCustDetailBody").innerHTML = `
+      <div class="form-grid-3" style="background:var(--bg-ivory); padding:0.85rem; border-radius:var(--radius-sm);">
+        <div><small style="color:var(--ink-muted);">Pedidos Válidos</small><div><strong>${customer.ordersCount}</strong></div></div>
+        <div><small style="color:var(--ink-muted);">Total Gastado</small><div><strong>${formatARS(customer.totalSpent)}</strong></div></div>
+        <div><small style="color:var(--ink-muted);">Estado</small><div><strong>${customer.isRecurrent ? "Recurrente" : "Nuevo"}</strong></div></div>
+      </div>
+      <div class="table-responsive">
+        <table class="admin-table">
+          <thead><tr><th>Pedido</th><th>Fecha</th><th>Canal</th><th>Total</th><th>Estado</th></tr></thead>
+          <tbody>
+            ${customer.orders.length === 0 ? `<tr><td colspan="5" class="empty-state-box">Sin compras registradas.</td></tr>` :
+              customer.orders.map(o => `
+                <tr>
+                  <td><strong>${escapeHtml(o.id)}</strong></td>
+                  <td>${formatDateTime(o.createdAt)}</td>
+                  <td>${escapeHtml(o.channel)}</td>
+                  <td><strong>${formatARS(o.totalARS)}</strong></td>
+                  <td><span class="status-pill ${getOrderBadgeClass(o.orderStatus)}">${escapeHtml(o.orderStatus)}</span></td>
+                </tr>
+              `).join("")}
+          </tbody>
+        </table>
+      </div>
+    `;
+    openModal("modalCustomerDetail");
+  } catch (err) {
+    showToast(err.message, "danger");
+  }
+}
+
+// ----------------------------------------------------------------------------
+// 6. REPORTS & ANALYTICS MODULE
+// ----------------------------------------------------------------------------
+async function loadReports() {
+  try {
+    const startDate = document.getElementById("repStartDate")?.value || "";
+    const endDate = document.getElementById("repEndDate")?.value || "";
+    const qs = new URLSearchParams({ ...(startDate ? { startDate } : {}), ...(endDate ? { endDate } : {}) });
+    const data = await apiFetch(`/api/admin/reports?${qs.toString()}`);
+
+    document.getElementById("repRevenueVal").textContent = formatARS(data.kpis.periodRevenueARS);
+    document.getElementById("repOrdersVal").textContent = data.kpis.periodOrdersCount;
+    document.getElementById("repTicketVal").textContent = formatARS(data.kpis.avgTicketARS);
+    document.getElementById("repCustomersMix").textContent = `${data.kpis.newCustomersCount} / ${data.kpis.returningCustomersCount}`;
+
+    const setDelta = (id, delta) => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.className = `kpi-pill ${delta > 0 ? "positive" : (delta < 0 ? "negative" : "neutral")}`;
+      el.textContent = `${delta > 0 ? "+" : ""}${delta}% vs período anterior`;
+    };
+    setDelta("repRevenueDelta", data.comparison.revenueDeltaPercent);
+    setDelta("repOrdersDelta", data.comparison.ordersDeltaPercent);
+    setDelta("repTicketDelta", data.comparison.avgTicketDeltaPercent);
+
+    renderSvgSalesChart("repEvolutionChart", data.salesSeries);
+
+    const catBody = document.getElementById("repCategoriesTbody");
+    catBody.innerHTML = data.popularCategories.length === 0
+      ? `<tr><td colspan="3" class="empty-state-box">Sin datos en el período.</td></tr>`
+      : data.popularCategories.map(c => `
+          <tr>
+            <td style="text-transform:capitalize;"><strong>${escapeHtml(c.category)}</strong></td>
+            <td>${c.units} u.</td>
+            <td><strong>${formatARS(c.revenueARS)}</strong></td>
+          </tr>
+        `).join("");
+
+    const topBody = document.getElementById("repTopProductsTbody");
+    topBody.innerHTML = data.highestDemand.length === 0
+      ? `<tr><td colspan="4" class="empty-state-box">Sin productos vendidos en el período.</td></tr>`
+      : data.highestDemand.map(p => `
+          <tr>
+            <td><strong>${escapeHtml(p.name)}</strong></td>
+            <td><code>${escapeHtml(p.sku)}</code></td>
+            <td>${p.units} u.</td>
+            <td><strong>${formatARS(p.revenueARS)}</strong></td>
+          </tr>
+        `).join("");
+  } catch (err) {
+    showToast(err.message, "danger");
+  }
+}
+
+function exportReportCsv(type) {
+  const startDate = document.getElementById("repStartDate")?.value || "";
+  const endDate = document.getElementById("repEndDate")?.value || "";
+  const qs = new URLSearchParams({ type, ...(startDate ? { startDate } : {}), ...(endDate ? { endDate } : {}) });
+  window.location.href = `/api/admin/reports/export?${qs.toString()}`;
+}
+
+// ----------------------------------------------------------------------------
+// 7. PROMOTIONS & FEATURED PRODUCTS
+// ----------------------------------------------------------------------------
+async function loadPromotionsModule() {
+  try {
+    const [promoData, prodData] = await Promise.all([
+      apiFetch("/api/admin/promotions"),
+      hasPerm("products.view") ? apiFetch("/api/admin/products") : Promise.resolve({ products: [] })
+    ]);
+    AdminState.promotions = promoData.promotions || [];
+    if (prodData.products) AdminState.products = prodData.products;
+    renderPromotionsTables();
+  } catch (err) {
+    showToast(err.message, "danger");
+  }
+}
+
+function renderPromotionsTables() {
+  const tbody = document.getElementById("promotionsTableBody");
+  const featBody = document.getElementById("promoFeaturedProductsTbody");
+  const canWritePromo = hasPerm("promotions.write");
+  const canWriteProd = hasPerm("products.write");
+
   if (tbody) {
-    const expenses = window.EzustDB.getExpenses();
-    if (expenses.length === 0) {
-      tbody.innerHTML = `<tr><td colspan="7" style="text-align: center; color: var(--admin-text-muted); padding: 2rem;">No hay egresos registrados.</td></tr>`;
+    if (AdminState.promotions.length === 0) {
+      tbody.innerHTML = `<tr><td colspan="8" class="empty-state-box">No hay promociones ni cupones creados.</td></tr>`;
     } else {
-      tbody.innerHTML = expenses.map(exp => `
+      tbody.innerHTML = AdminState.promotions.map(pr => `
         <tr>
-          <td>${formatDate(exp.date)}</td>
-          <td><span class="status-pill">${exp.category}</span></td>
-          <td><strong style="color: var(--admin-text-main);">${exp.concept}</strong></td>
-          <td>${exp.recipient || '-'}</td>
-          <td>${exp.paymentMethod}</td>
-          <td><strong style="color: var(--admin-danger);">${formatARS(exp.amount)}</strong></td>
-          <td style="text-align: right;">
-            <button class="btn-danger btn-sm" onclick="deleteExpense('${exp.id}')" title="Anular Gasto">&times;</button>
+          <td><strong>${escapeHtml(pr.name)}</strong></td>
+          <td>${pr.type === "percent" ? `${pr.value}% OFF` : `${formatARS(pr.value)} fijo`}</td>
+          <td>${escapeHtml(pr.scope)}${pr.targetId ? `: ${escapeHtml(pr.targetId)}` : ""}</td>
+          <td>${pr.couponCode ? `<code>${escapeHtml(pr.couponCode)}</code>` : "Automática"}</td>
+          <td>${pr.startsAt || "—"} / ${pr.endsAt || "—"}</td>
+          <td>${pr.usesCount}${pr.maxUses ? ` / ${pr.maxUses}` : ""}</td>
+          <td><span class="status-pill ${pr.active ? "active" : "inactive"}">${pr.active ? "Activa" : "Pausada"}</span></td>
+          <td style="text-align:right; white-space:nowrap;">
+            ${canWritePromo ? `
+              <button class="btn-secondary btn-sm" onclick="openPromoModal('${escapeHtml(pr.id)}')">Editar</button>
+              <button class="btn-danger btn-sm" onclick="deletePromotion('${escapeHtml(pr.id)}')">Eliminar</button>
+            ` : "—"}
           </td>
         </tr>
       `).join("");
     }
   }
-}
 
-function openExpenseModal() {
-  const form = document.getElementById("expenseForm");
-  if (form) form.reset();
-  openModal("modalExpense");
-}
-
-function handleExpenseSubmit(e) {
-  e.preventDefault();
-  if (!window.EzustDB) return;
-
-  const category = document.getElementById("expCategory").value;
-  const amount = Number(document.getElementById("expAmount").value) || 0;
-  const concept = document.getElementById("expConcept").value.trim();
-  const recipient = document.getElementById("expRecipient").value.trim();
-  const paymentMethod = document.getElementById("expPaymentMethod").value;
-
-  const newExp = window.EzustDB.createExpense({
-    category,
-    amount,
-    concept,
-    recipient,
-    paymentMethod
-  });
-
-  if (newExp) {
-    showToast(`Gasto de ${formatARS(amount)} registrado.`);
-    closeModal("modalExpense");
-    renderFinancesView();
-    updateTopbarCashier();
-  }
-}
-
-function deleteExpense(expenseId) {
-  if (!confirm("¿Desea anular este gasto registrado?")) return;
-  if (!window.EzustDB) return;
-
-  const success = window.EzustDB.deleteExpense(expenseId);
-  if (success) {
-    showToast("Gasto anulado.");
-    renderFinancesView();
-  }
-}
-
-// ============================================================================
-// 7. CUSTOMERS & CRM MODULE
-// ============================================================================
-function renderCustomersTable() {
-  const tbody = document.getElementById("customersTableBody");
-  if (!tbody || !window.EzustDB) return;
-
-  const search = (document.getElementById("customersSearchInput")?.value || "").toLowerCase().trim();
-  const tierFilter = document.getElementById("customersTierFilter")?.value || "all";
-
-  let customers = window.EzustDB.getCustomers();
-
-  if (search) {
-    customers = customers.filter(c => 
-      (c.name || "").toLowerCase().includes(search) || 
-      (c.phone || "").toLowerCase().includes(search) ||
-      (c.city || "").toLowerCase().includes(search)
-    );
-  }
-
-  if (tierFilter !== "all") {
-    customers = customers.filter(c => c.tier === tierFilter);
-  }
-
-  if (customers.length === 0) {
-    tbody.innerHTML = `<tr><td colspan="8" style="text-align: center; color: var(--admin-text-muted); padding: 2.5rem;">No se encontraron clientes.</td></tr>`;
-    return;
-  }
-
-  tbody.innerHTML = customers.map(c => {
-    const cleanPhone = (c.phone || '').replace(/[^0-9]/g, '');
-    const waLink = cleanPhone ? `https://wa.me/${cleanPhone}?text=Hola%20${encodeURIComponent(c.name)}%2C%20te%20escribimos%20desde%20Ez%C3%BCst%20Joyas` : '#';
-
-    return `
+  if (featBody) {
+    featBody.innerHTML = AdminState.products.map(p => `
       <tr>
+        <td><strong>${escapeHtml(p.name)}</strong></td>
+        <td style="text-transform:capitalize;">${escapeHtml(p.category)}</td>
+        <td>${formatARS(p.finalPriceARS)}</td>
         <td>
-          <div style="font-weight: 600; color: var(--admin-text-main);">${c.name}</div>
-          <div style="font-size: 0.72rem; color: var(--admin-text-muted);">${c.email || ''}</div>
+          <input type="checkbox" ${p.featured ? "checked" : ""} ${canWriteProd ? "" : "disabled"}
+            onchange="toggleProductFlag('${escapeHtml(p.id)}', 'featured', this.checked)">
         </td>
         <td>
-          <a href="${waLink}" target="_blank" style="color: var(--admin-success); text-decoration: none; display: inline-flex; align-items: center; gap: 0.35rem;">
-            <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
-            ${c.phone || 'Sin WhatsApp'}
-          </a>
-        </td>
-        <td>${c.city || 'Arroyito, Cba'}</td>
-        <td><span class="status-pill active">${c.tier || 'Cliente'}</span></td>
-        <td><strong>${c.ordersCount || 0}</strong></td>
-        <td><strong style="color: var(--admin-gold-light);">${formatARS(c.totalSpent)}</strong></td>
-        <td>${formatDate(c.lastOrderDate)}</td>
-        <td style="text-align: right;">
-          <button class="btn-secondary btn-sm" onclick="openCustomerModal('${c.id}')">Editar</button>
+          <input type="checkbox" ${p.isNew ? "checked" : ""} ${canWriteProd ? "" : "disabled"}
+            onchange="toggleProductFlag('${escapeHtml(p.id)}', 'isNew', this.checked)">
         </td>
       </tr>
-    `;
-  }).join("");
+    `).join("");
+  }
 }
 
-function openCustomerModal(customerId = null) {
-  const form = document.getElementById("customerForm");
-  const modalTitle = document.getElementById("modalCustomerTitle");
-  if (!form) return;
-  form.reset();
+function togglePromoTargetField() {
+  const scope = document.getElementById("promoScope").value;
+  const grp = document.getElementById("promoTargetGroup");
+  const sel = document.getElementById("promoTargetId");
+  if (scope === "all") {
+    grp.style.display = "none";
+    sel.innerHTML = "";
+    return;
+  }
+  grp.style.display = "flex";
+  if (scope === "category") {
+    sel.innerHTML = AdminState.categories.map(c => `<option value="${escapeHtml(c.slug)}">${escapeHtml(c.name)}</option>`).join("");
+  } else {
+    sel.innerHTML = AdminState.products.map(p => `<option value="${escapeHtml(p.id)}">${escapeHtml(p.name)}</option>`).join("");
+  }
+}
 
-  if (customerId && window.EzustDB) {
-    const cust = window.EzustDB.getCustomers().find(c => c.id === customerId);
-    if (cust) {
-      modalTitle.textContent = "Editar Cliente";
-      document.getElementById("custId").value = cust.id;
-      document.getElementById("custName").value = cust.name;
-      document.getElementById("custPhone").value = cust.phone || "";
-      document.getElementById("custEmail").value = cust.email || "";
-      document.getElementById("custCity").value = cust.city || "";
-      document.getElementById("custTier").value = cust.tier || "Cliente Nuevo";
-      document.getElementById("custNotes").value = cust.notes || "";
-      openModal("modalCustomer");
+function openPromoModal(id = null) {
+  document.getElementById("promoId").value = "";
+  document.getElementById("promoName").value = "";
+  document.getElementById("promoType").value = "percent";
+  document.getElementById("promoValue").value = "10";
+  document.getElementById("promoScope").value = "all";
+  document.getElementById("promoCouponCode").value = "";
+  document.getElementById("promoMinPurchase").value = "0";
+  document.getElementById("promoStartsAt").value = "";
+  document.getElementById("promoEndsAt").value = "";
+  document.getElementById("promoMaxUses").value = "";
+  document.getElementById("promoActive").checked = true;
+  togglePromoTargetField();
+  document.getElementById("modalPromoTitle").textContent = id ? "Editar Promoción" : "Nueva Promoción";
+
+  if (id) {
+    const p = AdminState.promotions.find(x => x.id === id);
+    if (p) {
+      document.getElementById("promoId").value = p.id;
+      document.getElementById("promoName").value = p.name;
+      document.getElementById("promoType").value = p.type;
+      document.getElementById("promoValue").value = p.value;
+      document.getElementById("promoScope").value = p.scope;
+      togglePromoTargetField();
+      if (p.targetId) document.getElementById("promoTargetId").value = p.targetId;
+      document.getElementById("promoCouponCode").value = p.couponCode || "";
+      document.getElementById("promoMinPurchase").value = p.minPurchaseARS || 0;
+      document.getElementById("promoStartsAt").value = p.startsAt || "";
+      document.getElementById("promoEndsAt").value = p.endsAt || "";
+      document.getElementById("promoMaxUses").value = p.maxUses || "";
+      document.getElementById("promoActive").checked = !!p.active;
+    }
+  }
+  openModal("modalPromotion");
+}
+
+async function submitPromoForm(e) {
+  e.preventDefault();
+  const id = document.getElementById("promoId").value;
+  const maxUsesRaw = document.getElementById("promoMaxUses").value;
+  const payload = {
+    name: document.getElementById("promoName").value.trim(),
+    type: document.getElementById("promoType").value,
+    value: Number(document.getElementById("promoValue").value),
+    scope: document.getElementById("promoScope").value,
+    targetId: document.getElementById("promoTargetId").value || "",
+    couponCode: document.getElementById("promoCouponCode").value.trim().toUpperCase(),
+    minPurchaseARS: Number(document.getElementById("promoMinPurchase").value) || 0,
+    startsAt: document.getElementById("promoStartsAt").value || null,
+    endsAt: document.getElementById("promoEndsAt").value || null,
+    maxUses: maxUsesRaw ? Number(maxUsesRaw) : null,
+    active: document.getElementById("promoActive").checked
+  };
+
+  try {
+    if (id) await apiFetch(`/api/admin/promotions/${encodeURIComponent(id)}`, { method: "PUT", body: JSON.stringify(payload) });
+    else await apiFetch("/api/admin/promotions", { method: "POST", body: JSON.stringify(payload) });
+    showToast("Promoción guardada.");
+    closeModal("modalPromotion");
+    await loadPromotionsModule();
+  } catch (err) {
+    showToast(err.message, "danger");
+  }
+}
+
+async function deletePromotion(id) {
+  if (!confirm("¿Eliminar esta promoción?")) return;
+  try {
+    await apiFetch(`/api/admin/promotions/${encodeURIComponent(id)}`, { method: "DELETE" });
+    showToast("Promoción eliminada.");
+    await loadPromotionsModule();
+  } catch (err) {
+    showToast(err.message, "danger");
+  }
+}
+
+// ----------------------------------------------------------------------------
+// 8. SETTINGS, CATEGORIES, USERS & AUDIT
+// ----------------------------------------------------------------------------
+function switchSettingsTab(tab) {
+  AdminState.currentSettingsTab = tab;
+  document.querySelectorAll("[data-cfg-tab]").forEach(btn => {
+    btn.classList.toggle("active", btn.getAttribute("data-cfg-tab") === tab);
+  });
+  ["general", "methods", "categories", "users", "audit"].forEach(name => {
+    const p = document.getElementById(`cfgPanel-${name}`);
+    if (p) p.style.display = name === tab ? "block" : "none";
+  });
+}
+
+async function loadSettingsModule() {
+  try {
+    await Promise.all([refreshSettings(), refreshCategories()]);
+    const s = AdminState.settings || {};
+    document.getElementById("cfgStoreName").value = s.storeName || "";
+    document.getElementById("cfgSubtitle").value = s.subtitle || "";
+    document.getElementById("cfgAddress").value = s.address || "";
+    document.getElementById("cfgPhone").value = s.phone || "";
+    document.getElementById("cfgWhatsapp").value = s.whatsappNumber || "";
+    document.getElementById("cfgEmail").value = s.email || "";
+    document.getElementById("cfgInstagram").value = s.instagram || "";
+    document.getElementById("cfgCuit").value = s.cuit || "";
+    document.getElementById("cfgDefaultCurrency").value = s.defaultCurrency || "ARS";
+    document.getElementById("cfgLowStockThreshold").value = s.lowStockThreshold ?? 3;
+    document.getElementById("cfgUsdRate").value = s.currencies?.USD?.rate ?? 0.00095;
+    document.getElementById("cfgUsdActive").checked = s.currencies?.USD?.active !== false;
+    document.getElementById("cfgEurRate").value = s.currencies?.EUR?.rate ?? 0.00088;
+    document.getElementById("cfgEurActive").checked = !!s.currencies?.EUR?.active;
+
+    renderMethodsEditor();
+    renderCategoriesTable();
+
+    if (hasPerm("settings.write")) {
+      const uData = await apiFetch("/api/admin/users");
+      AdminState.users = uData.users || [];
+      renderUsersTable();
+    }
+    const aData = await apiFetch("/api/admin/audit");
+    AdminState.auditLogs = aData.logs || [];
+    renderAuditTable();
+  } catch (err) {
+    showToast(err.message, "danger");
+  }
+}
+
+async function saveGeneralSettings(e) {
+  e.preventDefault();
+  const s = AdminState.settings || {};
+  const payload = {
+    ...s,
+    storeName: document.getElementById("cfgStoreName").value.trim(),
+    subtitle: document.getElementById("cfgSubtitle").value.trim(),
+    address: document.getElementById("cfgAddress").value.trim(),
+    phone: document.getElementById("cfgPhone").value.trim(),
+    whatsappNumber: document.getElementById("cfgWhatsapp").value.trim(),
+    email: document.getElementById("cfgEmail").value.trim(),
+    instagram: document.getElementById("cfgInstagram").value.trim(),
+    cuit: document.getElementById("cfgCuit").value.trim(),
+    defaultCurrency: document.getElementById("cfgDefaultCurrency").value,
+    lowStockThreshold: Number(document.getElementById("cfgLowStockThreshold").value) || 3,
+    currencies: {
+      ARS: { symbol: "$", rate: 1, active: true },
+      USD: { symbol: "USD $", rate: Number(document.getElementById("cfgUsdRate").value) || 0.00095, active: document.getElementById("cfgUsdActive").checked },
+      EUR: { symbol: "€", rate: Number(document.getElementById("cfgEurRate").value) || 0.00088, active: document.getElementById("cfgEurActive").checked }
+    }
+  };
+  try {
+    const res = await apiFetch("/api/admin/settings", { method: "PUT", body: JSON.stringify(payload) });
+    AdminState.settings = res.settings;
+    showToast("Configuración general guardada.");
+  } catch (err) {
+    showToast(err.message, "danger");
+  }
+}
+
+function renderMethodsEditor() {
+  const payList = document.getElementById("cfgPaymentMethodsList");
+  const shipList = document.getElementById("cfgShippingMethodsList");
+  const s = AdminState.settings || {};
+
+  if (payList) {
+    payList.innerHTML = (s.paymentMethods || []).map((m, i) => `
+      <div class="pm-edit-row" data-id="${escapeHtml(m.id)}" style="display:grid; grid-template-columns:1fr 80px 60px 32px; gap:0.4rem; align-items:center;">
+        <input class="form-control pm-name" value="${escapeHtml(m.name)}" placeholder="Método">
+        <input type="number" class="form-control pm-disc" value="${m.discountPercent || 0}" title="% Descuento">
+        <label style="font-size:0.74rem;"><input type="checkbox" class="pm-active" ${m.active ? "checked" : ""}> Act</label>
+        <button type="button" class="btn-danger btn-sm" onclick="this.parentElement.remove()">✕</button>
+      </div>
+    `).join("");
+  }
+
+  if (shipList) {
+    shipList.innerHTML = (s.shippingMethods || []).map(m => `
+      <div class="ship-edit-row" data-id="${escapeHtml(m.id)}" style="display:grid; grid-template-columns:1fr 85px 85px 60px 32px; gap:0.4rem; align-items:center;">
+        <input class="form-control ship-name" value="${escapeHtml(m.name)}" placeholder="Envío">
+        <input type="number" class="form-control ship-cost" value="${m.costARS || 0}" title="Costo ARS">
+        <input type="number" class="form-control ship-free" value="${m.freeOverARS || 0}" title="Gratis desde ARS">
+        <label style="font-size:0.74rem;"><input type="checkbox" class="ship-active" ${m.active ? "checked" : ""}> Act</label>
+        <button type="button" class="btn-danger btn-sm" onclick="this.parentElement.remove()">✕</button>
+      </div>
+    `).join("");
+  }
+}
+
+function addPaymentMethodRow() {
+  const payList = document.getElementById("cfgPaymentMethodsList");
+  const div = document.createElement("div");
+  div.className = "pm-edit-row";
+  div.dataset.id = `pm-${Date.now()}`;
+  div.style.cssText = "display:grid; grid-template-columns:1fr 80px 60px 32px; gap:0.4rem; align-items:center;";
+  div.innerHTML = `
+    <input class="form-control pm-name" placeholder="Nombre método">
+    <input type="number" class="form-control pm-disc" value="0">
+    <label style="font-size:0.74rem;"><input type="checkbox" class="pm-active" checked> Act</label>
+    <button type="button" class="btn-danger btn-sm" onclick="this.parentElement.remove()">✕</button>
+  `;
+  payList.appendChild(div);
+}
+
+function addShippingMethodRow() {
+  const shipList = document.getElementById("cfgShippingMethodsList");
+  const div = document.createElement("div");
+  div.className = "ship-edit-row";
+  div.dataset.id = `ship-${Date.now()}`;
+  div.style.cssText = "display:grid; grid-template-columns:1fr 85px 85px 60px 32px; gap:0.4rem; align-items:center;";
+  div.innerHTML = `
+    <input class="form-control ship-name" placeholder="Método envío">
+    <input type="number" class="form-control ship-cost" value="0">
+    <input type="number" class="form-control ship-free" value="0">
+    <label style="font-size:0.74rem;"><input type="checkbox" class="ship-active" checked> Act</label>
+    <button type="button" class="btn-danger btn-sm" onclick="this.parentElement.remove()">✕</button>
+  `;
+  shipList.appendChild(div);
+}
+
+async function saveMethodsSettings() {
+  const paymentMethods = Array.from(document.querySelectorAll("#cfgPaymentMethodsList .pm-edit-row")).map(r => ({
+    id: r.dataset.id,
+    name: r.querySelector(".pm-name").value.trim(),
+    discountPercent: Math.max(0, Number(r.querySelector(".pm-disc").value) || 0),
+    active: r.querySelector(".pm-active").checked
+  })).filter(m => m.name);
+
+  const shippingMethods = Array.from(document.querySelectorAll("#cfgShippingMethodsList .ship-edit-row")).map(r => ({
+    id: r.dataset.id,
+    name: r.querySelector(".ship-name").value.trim(),
+    costARS: Math.max(0, Number(r.querySelector(".ship-cost").value) || 0),
+    freeOverARS: Math.max(0, Number(r.querySelector(".ship-free").value) || 0),
+    active: r.querySelector(".ship-active").checked
+  })).filter(m => m.name);
+
+  try {
+    const res = await apiFetch("/api/admin/settings", {
+      method: "PUT",
+      body: JSON.stringify({ ...AdminState.settings, paymentMethods, shippingMethods })
+    });
+    AdminState.settings = res.settings;
+    showToast("Métodos de pago y envío actualizados.");
+  } catch (err) {
+    showToast(err.message, "danger");
+  }
+}
+
+function renderCategoriesTable() {
+  const tbody = document.getElementById("cfgCategoriesTbody");
+  if (!tbody) return;
+  const canWrite = hasPerm("settings.write");
+  tbody.innerHTML = AdminState.categories.map(c => `
+    <tr>
+      <td><strong>${escapeHtml(c.name)}</strong></td>
+      <td><code>${escapeHtml(c.slug)}</code></td>
+      <td>${escapeHtml((c.subcategories || []).join(", ") || "—")}</td>
+      <td>${c.sortOrder}</td>
+      <td><span class="status-pill ${c.active ? "active" : "inactive"}">${c.active ? "Activa" : "Oculta"}</span></td>
+      <td style="text-align:right; white-space:nowrap;">
+        ${canWrite ? `
+          <button class="btn-secondary btn-sm" onclick="openCategoryModal('${escapeHtml(c.id)}')">Editar</button>
+          <button class="btn-danger btn-sm" onclick="deleteCategory('${escapeHtml(c.id)}')">Eliminar</button>
+        ` : "—"}
+      </td>
+    </tr>
+  `).join("");
+}
+
+function openCategoryModal(id = null) {
+  document.getElementById("catId").value = "";
+  document.getElementById("catName").value = "";
+  document.getElementById("catSlug").value = "";
+  document.getElementById("catSubcategories").value = "";
+  document.getElementById("catSortOrder").value = "0";
+  document.getElementById("catActive").checked = true;
+  document.getElementById("modalCategoryTitle").textContent = id ? "Editar Categoría" : "Nueva Categoría";
+  if (id) {
+    const c = AdminState.categories.find(x => x.id === id);
+    if (c) {
+      document.getElementById("catId").value = c.id;
+      document.getElementById("catName").value = c.name;
+      document.getElementById("catSlug").value = c.slug;
+      document.getElementById("catSubcategories").value = (c.subcategories || []).join(", ");
+      document.getElementById("catSortOrder").value = c.sortOrder || 0;
+      document.getElementById("catActive").checked = !!c.active;
+    }
+  }
+  openModal("modalCategory");
+}
+
+async function submitCategoryForm(e) {
+  e.preventDefault();
+  const id = document.getElementById("catId").value;
+  const payload = {
+    name: document.getElementById("catName").value.trim(),
+    slug: document.getElementById("catSlug").value.trim(),
+    subcategories: document.getElementById("catSubcategories").value,
+    sortOrder: Number(document.getElementById("catSortOrder").value) || 0,
+    active: document.getElementById("catActive").checked
+  };
+  try {
+    if (id) await apiFetch(`/api/admin/categories/${encodeURIComponent(id)}`, { method: "PUT", body: JSON.stringify(payload) });
+    else await apiFetch("/api/admin/categories", { method: "POST", body: JSON.stringify(payload) });
+    showToast("Categoría guardada.");
+    closeModal("modalCategory");
+    await refreshCategories();
+    renderCategoriesTable();
+  } catch (err) {
+    showToast(err.message, "danger");
+  }
+}
+
+async function deleteCategory(id) {
+  if (!confirm("¿Eliminar esta categoría?")) return;
+  try {
+    await apiFetch(`/api/admin/categories/${encodeURIComponent(id)}`, { method: "DELETE" });
+    showToast("Categoría eliminada.");
+    await refreshCategories();
+    renderCategoriesTable();
+  } catch (err) {
+    showToast(err.message, "danger");
+  }
+}
+
+function renderUsersTable() {
+  const tbody = document.getElementById("cfgUsersTbody");
+  if (!tbody) return;
+  tbody.innerHTML = AdminState.users.map(u => `
+    <tr>
+      <td><strong>${escapeHtml(u.name)}</strong></td>
+      <td>${escapeHtml(u.email)}</td>
+      <td><span class="status-pill info">${escapeHtml(u.role)}</span></td>
+      <td><span class="status-pill ${u.active ? "active" : "inactive"}">${u.active ? "Activo" : "Inactivo"}</span></td>
+      <td>${formatDateTime(u.lastLoginAt)}</td>
+      <td style="text-align:right; white-space:nowrap;">
+        <button class="btn-secondary btn-sm" onclick="openUserModal('${escapeHtml(u.id)}')">Editar</button>
+        ${u.id !== AdminState.user.id ? `<button class="btn-danger btn-sm" onclick="deleteUser('${escapeHtml(u.id)}')">Eliminar</button>` : ""}
+      </td>
+    </tr>
+  `).join("");
+}
+
+function renderPermissionsCheckboxes(selectedPerms = []) {
+  const grid = document.getElementById("usrPermissionsGrid");
+  const isAll = selectedPerms.includes("*");
+  grid.innerHTML = AdminState.allPermissions.map(p => `
+    <label class="perm-checkbox-item">
+      <input type="checkbox" class="usr-perm-cb" value="${escapeHtml(p.key)}" ${(isAll || selectedPerms.includes(p.key)) ? "checked" : ""}>
+      <span>${escapeHtml(p.label)}</span>
+    </label>
+  `).join("");
+}
+
+function applyRoleDefaultPerms(role) {
+  const defs = AdminState.roleDefaults[role] || [];
+  renderPermissionsCheckboxes(defs);
+}
+
+function openUserModal(id = null) {
+  document.getElementById("usrId").value = "";
+  document.getElementById("usrName").value = "";
+  document.getElementById("usrEmail").value = "";
+  document.getElementById("usrRole").value = "operator";
+  document.getElementById("usrPassword").value = "";
+  document.getElementById("usrActive").checked = true;
+  document.getElementById("modalUserTitle").textContent = id ? "Editar Usuario" : "Nuevo Usuario Administrativo";
+
+  if (id) {
+    const u = AdminState.users.find(x => x.id === id);
+    if (u) {
+      document.getElementById("usrId").value = u.id;
+      document.getElementById("usrName").value = u.name;
+      document.getElementById("usrEmail").value = u.email;
+      document.getElementById("usrRole").value = u.role;
+      document.getElementById("usrActive").checked = !!u.active;
+      renderPermissionsCheckboxes(u.permissions);
+      openModal("modalUser");
       return;
     }
   }
-
-  modalTitle.textContent = "Nuevo Cliente";
-  document.getElementById("custId").value = "";
-  openModal("modalCustomer");
+  applyRoleDefaultPerms("operator");
+  openModal("modalUser");
 }
 
-function handleCustomerSubmit(e) {
+async function submitUserForm(e) {
   e.preventDefault();
-  if (!window.EzustDB) return;
+  const id = document.getElementById("usrId").value;
+  const role = document.getElementById("usrRole").value;
+  const checkedPerms = Array.from(document.querySelectorAll(".usr-perm-cb:checked")).map(cb => cb.value);
+  const permissions = (role === "admin" && checkedPerms.length === AdminState.allPermissions.length) ? ["*"] : checkedPerms;
 
-  const id = document.getElementById("custId").value;
-  const name = document.getElementById("custName").value.trim();
-  const phone = document.getElementById("custPhone").value.trim();
-  const email = document.getElementById("custEmail").value.trim();
-  const city = document.getElementById("custCity").value.trim();
-  const tier = document.getElementById("custTier").value;
-  const notes = document.getElementById("custNotes").value.trim();
-
-  const saved = window.EzustDB.saveCustomer({
-    id: id || undefined,
-    name,
-    phone,
-    email,
-    city,
-    tier,
-    notes
-  });
-
-  if (saved) {
-    showToast(`Cliente "${saved.name}" guardado.`);
-    closeModal("modalCustomer");
-    renderCustomersTable();
-    updatePosCustomerSelect();
-  }
-}
-
-// ============================================================================
-// 8. REPORTS & EXPORTS MODULE (REAL CSV DOWNLOADS WITH UTF-8 BOM)
-// ============================================================================
-function updateReportsMetrics() {
-  if (!window.EzustDB) return;
-
-  const period = document.getElementById("reportsPeriodSelect")?.value || "30";
-  const category = document.getElementById("reportsCategorySelect")?.value || "all";
-  const payment = document.getElementById("reportsPaymentSelect")?.value || "all";
-
-  let sales = window.EzustDB.getSales().filter(s => s.status !== "Reembolsado");
-  const products = window.EzustDB.getProducts();
-
-  // Period Filter
-  if (period === "today") {
-    const today = new Date().toISOString().split("T")[0];
-    sales = sales.filter(s => s.date === today);
-  } else if (period !== "all") {
-    const days = Number(period) || 30;
-    const cutoff = new Date();
-    cutoff.setDate(cutoff.getDate() - days);
-    const cutoffStr = cutoff.toISOString().split("T")[0];
-    sales = sales.filter(s => s.date >= cutoffStr);
-  }
-
-  // Payment Filter
-  if (payment !== "all") {
-    sales = sales.filter(s => (s.paymentMethod || "").toLowerCase().includes(payment.toLowerCase()));
-  }
-
-  // Category Filter
-  if (category !== "all") {
-    sales = sales.filter(s => {
-      return s.items.some(it => {
-        const prod = products.find(p => p.id === it.productId);
-        return prod && (prod.category || "").toLowerCase() === category.toLowerCase();
-      });
-    });
-  }
-
-  const revenue = sales.reduce((sum, s) => sum + s.total, 0);
-  const cost = sales.reduce((sum, s) => sum + s.totalCost, 0);
-  const profit = revenue - cost;
-  const margin = revenue > 0 ? Math.round((profit / revenue) * 100) : 0;
-  const units = sales.reduce((sum, s) => sum + s.items.reduce((iSum, it) => iSum + it.quantity, 0), 0);
-  const avgTicket = sales.length > 0 ? Math.round(revenue / sales.length) : 0;
-
-  document.getElementById("repFilteredRevenue").textContent = formatARS(revenue);
-  document.getElementById("repFilteredOrdersCount").textContent = `${sales.length} órdenes en el período`;
-  document.getElementById("repFilteredUnits").textContent = `${units} u.`;
-  document.getElementById("repFilteredAvgTicket").textContent = formatARS(avgTicket);
-  document.getElementById("repFilteredMargin").textContent = formatARS(profit);
-  document.getElementById("repFilteredMarginPercent").textContent = `${margin}%`;
-}
-
-// Download helper with UTF-8 BOM so Excel opens accented Spanish cleanly
-function triggerCsvDownload(csvContent, filename) {
-  const blob = new Blob(["\uFEFF" + csvContent], { type: "text/csv;charset=utf-8;" });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.setAttribute("href", url);
-  link.setAttribute("download", filename);
-  document.body.appendChild(link);
-  link.click();
-  document.body.removeChild(link);
-  URL.revokeObjectURL(url);
-  showToast(`Descargando archivo "${filename}" para Excel`);
-}
-
-function exportSalesToCSV() {
-  if (!window.EzustDB) return;
-  const sales = window.EzustDB.getSales();
-
-  const headers = [
-    "Nro Orden",
-    "Fecha",
-    "Hora",
-    "Cliente",
-    "Telefono",
-    "Articulos",
-    "Cantidad Piezas",
-    "Subtotal ARS",
-    "Descuento ARS",
-    "Total Cobrado ARS",
-    "Costo Mercaderia ARS",
-    "Utilidad Bruta ARS",
-    "Margen %",
-    "Medio de Pago",
-    "Estado",
-    "Vendedor"
-  ];
-
-  const rows = sales.map(s => {
-    const totalQty = s.items.reduce((sum, it) => sum + it.quantity, 0);
-    const itemsStr = s.items.map(it => `${it.quantity}x ${it.name} (${it.sku})`).join(" | ");
-
-    return [
-      s.id,
-      s.date,
-      s.time || "",
-      `"${(s.customerName || '').replace(/"/g, '""')}"`,
-      `"${s.customerPhone || ''}"`,
-      `"${itemsStr.replace(/"/g, '""')}"`,
-      totalQty,
-      s.subtotal,
-      s.discount,
-      s.total,
-      s.totalCost,
-      s.profit,
-      `${s.marginPercent}%`,
-      `"${s.paymentMethod}"`,
-      s.status,
-      `"${s.salesperson || ''}"`
-    ].join(";");
-  });
-
-  const csv = [headers.join(";"), ...rows].join("\r\n");
-  const dateStr = new Date().toISOString().split("T")[0];
-  triggerCsvDownload(csv, `ezust_ventas_${dateStr}.csv`);
-}
-
-function exportInventoryToCSV() {
-  if (!window.EzustDB) return;
-  const products = window.EzustDB.getProducts();
-
-  const headers = [
-    "SKU",
-    "Nombre Joya",
-    "Categoria",
-    "Stock Actual",
-    "Stock Minimo Alerta",
-    "Costo Taller ARS",
-    "Precio Venta ARS",
-    "Valuacion Costo ARS",
-    "Valuacion Venta ARS",
-    "Margen %",
-    "Estado Tienda",
-    "Metales / Gemas"
-  ];
-
-  const rows = products.map(p => {
-    const stock = p.stock || 0;
-    const cost = p.costARS || 0;
-    const price = p.priceARS || 0;
-    const profit = price - cost;
-    const margin = price > 0 ? Math.round((profit / price) * 100) : 0;
-    const metals = Array.isArray(p.metals) ? p.metals.join(", ") : (p.metals || "");
-
-    return [
-      p.sku,
-      `"${(p.name || '').replace(/"/g, '""')}"`,
-      `"${p.category || ''}"`,
-      stock,
-      p.minStock || 3,
-      cost,
-      price,
-      cost * stock,
-      price * stock,
-      `${margin}%`,
-      p.active ? "Activo" : "Pausado",
-      `"${metals.replace(/"/g, '""')}"`
-    ].join(";");
-  });
-
-  const csv = [headers.join(";"), ...rows].join("\r\n");
-  const dateStr = new Date().toISOString().split("T")[0];
-  triggerCsvDownload(csv, `ezust_inventario_${dateStr}.csv`);
-}
-
-function exportFinancesToCSV() {
-  if (!window.EzustDB) return;
-  const summary = window.EzustDB.getFinancialSummary(30);
-  const expenses = window.EzustDB.getExpenses();
-
-  let csv = "ESTADO DE RESULTADOS & BALANCE FINANCIERO - EZUST JOYAS\r\n";
-  csv += `Generado el:;${new Date().toLocaleString("es-AR")}\r\n\r\n`;
-
-  csv += "Concepto;Monto ARS;Detalle / %\r\n";
-  csv += `Ingresos por Ventas Cobradas;${summary.totalRevenue};100%\r\n`;
-  csv += `Costo de Mercaderia Vendida (CMV);${summary.totalCOGS};${Math.round((summary.totalCOGS / (summary.totalRevenue || 1)) * 100)}%\r\n`;
-  csv += `Resultado Bruto;${summary.grossProfit};${summary.grossMarginPercent}%\r\n`;
-  csv += `Gastos Operativos Showroom & Insumos;${summary.totalOperatingExpenses};${Math.round((summary.totalOperatingExpenses / (summary.totalRevenue || 1)) * 100)}%\r\n`;
-  csv += `UTILIDAD NETA ESTIMADA (30d);${summary.netProfit};${summary.netMarginPercent}%\r\n\r\n`;
-
-  csv += "DETALLE DE GASTOS OPERATIVOS\r\n";
-  csv += "Fecha;Categoria;Concepto;Destinatario;Medio Pago;Monto ARS\r\n";
-
-  expenses.forEach(e => {
-    csv += `${e.date};"${e.category}";"${(e.concept || '').replace(/"/g, '""')}";"${(e.recipient || '').replace(/"/g, '""')}";"${e.paymentMethod}";${e.amount}\r\n`;
-  });
-
-  const dateStr = new Date().toISOString().split("T")[0];
-  triggerCsvDownload(csv, `ezust_balance_finanzas_${dateStr}.csv`);
-}
-
-function exportQuickReport() {
-  exportSalesToCSV();
-}
-
-// ============================================================================
-// 9. SETTINGS, SECURITY, AUDIT & BACKUP
-// ============================================================================
-function renderSettingsAndAudit() {
-  if (!window.EzustDB) return;
-  const settings = window.EzustDB.getSettings();
-  const session = window.EzustDB.getSession();
-
-  if (document.getElementById("cfgStoreName")) document.getElementById("cfgStoreName").value = settings.storeName || "EZÜST JOYAS";
-  if (document.getElementById("cfgSubtitle")) document.getElementById("cfgSubtitle").value = settings.subtitle || "Atelier de Joyas en Plata 925 & Oro 18K";
-  if (document.getElementById("cfgCuit")) document.getElementById("cfgCuit").value = settings.cuit || "27-39281742-4";
-  if (document.getElementById("cfgAddress")) document.getElementById("cfgAddress").value = settings.address || "Mariano Moreno 450, Arroyito, Córdoba";
-  if (document.getElementById("cfgPhone")) document.getElementById("cfgPhone").value = settings.phone || "+54 9 3576 41-5867";
-  if (document.getElementById("cfgReceiptFooter")) document.getElementById("cfgReceiptFooter").value = settings.receiptFooter || "¡Gracias por elegir Ezüst Joyas!";
-
-  // Session
-  if (document.getElementById("sessionRoleSelect")) {
-    document.getElementById("sessionRoleSelect").value = session.role || "Administrador";
-  }
-
-  // Audit Logs
-  const tbody = document.getElementById("auditLogTableBody");
-  if (tbody) {
-    const logs = window.EzustDB.getAuditLogs();
-    if (logs.length === 0) {
-      tbody.innerHTML = `<tr><td colspan="4" style="text-align: center; color: var(--admin-text-muted); padding: 2rem;">No hay registros de auditoría.</td></tr>`;
-    } else {
-      tbody.innerHTML = logs.map(l => `
-        <tr>
-          <td><span style="font-family: monospace; font-size: 0.76rem; color: var(--admin-text-muted);">${l.timestamp}</span></td>
-          <td><strong>${l.user}</strong></td>
-          <td><span class="status-pill active">${l.action}</span></td>
-          <td style="color: var(--admin-text-main); font-size: 0.84rem;">${l.details}</td>
-        </tr>
-      `).join("");
-    }
-  }
-}
-
-function saveStoreSettings(e) {
-  e.preventDefault();
-  if (!window.EzustDB) return;
-
-  const storeName = document.getElementById("cfgStoreName").value.trim();
-  const subtitle = document.getElementById("cfgSubtitle").value.trim();
-  const cuit = document.getElementById("cfgCuit").value.trim();
-  const address = document.getElementById("cfgAddress").value.trim();
-  const phone = document.getElementById("cfgPhone").value.trim();
-  const receiptFooter = document.getElementById("cfgReceiptFooter").value.trim();
-
-  window.EzustDB.saveSettings({
-    storeName,
-    subtitle,
-    cuit,
-    address,
-    phone,
-    receiptFooter
-  });
-
-  showToast("Datos y parámetros del Atelier guardados.");
-}
-
-function handleSessionRoleChange(role) {
-  if (!window.EzustDB) return;
-
-  const names = {
-    Administrador: "Martín Gallará",
-    Vendedora: "Valeria",
-    Contador: "Estudio Contable"
+  const payload = {
+    name: document.getElementById("usrName").value.trim(),
+    email: document.getElementById("usrEmail").value.trim(),
+    role,
+    password: document.getElementById("usrPassword").value,
+    active: document.getElementById("usrActive").checked,
+    permissions
   };
 
-  const user = names[role] || "Usuario";
-  window.EzustDB.setSession(user, role);
-
-  const sidebarUser = document.getElementById("sidebarUserName");
-  const sidebarRole = document.getElementById("sidebarUserRole");
-  const sidebarAvatar = document.getElementById("sidebarAvatar");
-
-  if (sidebarUser) sidebarUser.textContent = user;
-  if (sidebarRole) sidebarRole.textContent = role;
-  if (sidebarAvatar) sidebarAvatar.textContent = user.substring(0, 2).toUpperCase();
-
-  showToast(`Sesión cambiada a ${user} (${role})`);
-  renderSettingsAndAudit();
-}
-
-function downloadDatabaseBackup() {
-  if (!window.EzustDB) return;
-  const jsonStr = window.EzustDB.exportDatabase();
-  const blob = new Blob([jsonStr], { type: "application/json" });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  const dateStr = new Date().toISOString().split("T")[0];
-  link.setAttribute("href", url);
-  link.setAttribute("download", `ezust_joyas_backup_${dateStr}.json`);
-  document.body.appendChild(link);
-  link.click();
-  document.body.removeChild(link);
-  URL.revokeObjectURL(url);
-  showToast("Copia de seguridad descargada exitosamente.");
-}
-
-function handleRestoreBackupFile(e) {
-  const file = e.target.files[0];
-  if (!file) return;
-
-  const reader = new FileReader();
-  reader.onload = function (event) {
-    const content = event.target.result;
-    if (!window.EzustDB) return;
-
-    const res = window.EzustDB.importDatabase(content);
-    if (res.success) {
-      alert("Base de datos restaurada correctamente. La página se actualizará ahora.");
-      location.reload();
-    } else {
-      alert("Error al restaurar: " + (res.error || "Archivo no compatible."));
-    }
-  };
-  reader.readAsText(file);
-}
-
-function confirmResetDatabase() {
-  const confirmation = confirm("ADVERTENCIA: Esta acción borrará todas las ventas, productos modificados y registros, reestableciendo los datos originales de fábrica. ¿Desea continuar?");
-  if (!confirmation) return;
-
-  if (window.EzustDB) {
-    window.EzustDB.resetToFactory();
-    alert("Datos de fábrica restablecidos.");
-    location.reload();
+  try {
+    if (id) await apiFetch(`/api/admin/users/${encodeURIComponent(id)}`, { method: "PUT", body: JSON.stringify(payload) });
+    else await apiFetch("/api/admin/users", { method: "POST", body: JSON.stringify(payload) });
+    showToast("Usuario guardado.");
+    closeModal("modalUser");
+    const uData = await apiFetch("/api/admin/users");
+    AdminState.users = uData.users || [];
+    renderUsersTable();
+  } catch (err) {
+    showToast(err.message, "danger");
   }
 }
 
-// ============================================================================
-// INITIALIZATION ON PAGE LOAD
-// ============================================================================
-document.addEventListener("DOMContentLoaded", function () {
-  // Update Topbar and Session
-  if (window.EzustDB) {
-    const session = window.EzustDB.getSession();
-    const sidebarUser = document.getElementById("sidebarUserName");
-    const sidebarRole = document.getElementById("sidebarUserRole");
-    const sidebarAvatar = document.getElementById("sidebarAvatar");
-
-    if (sidebarUser) sidebarUser.textContent = session.user;
-    if (sidebarRole) sidebarRole.textContent = session.role;
-    if (sidebarAvatar) sidebarAvatar.textContent = session.user.substring(0, 2).toUpperCase();
+async function deleteUser(id) {
+  if (!confirm("¿Eliminar este usuario?")) return;
+  try {
+    await apiFetch(`/api/admin/users/${encodeURIComponent(id)}`, { method: "DELETE" });
+    showToast("Usuario eliminado.");
+    const uData = await apiFetch("/api/admin/users");
+    AdminState.users = uData.users || [];
+    renderUsersTable();
+  } catch (err) {
+    showToast(err.message, "danger");
   }
+}
 
-  // Initial View
-  switchView("dashboard");
-});
+function renderAuditTable() {
+  const tbody = document.getElementById("cfgAuditTbody");
+  if (!tbody) return;
+  const logs = AdminState.auditLogs;
+  if (logs.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="5" class="empty-state-box">Sin operaciones registradas aún.</td></tr>`;
+    return;
+  }
+  tbody.innerHTML = logs.map(l => `
+    <tr>
+      <td><code>${formatDateTime(l.createdAt)}</code></td>
+      <td><strong>${escapeHtml(l.userName)}</strong> <small style="color:var(--ink-muted);">(${escapeHtml(l.userRole)})</small></td>
+      <td><span class="status-pill neutral">${escapeHtml(l.action)}</span></td>
+      <td>${escapeHtml(l.entityType)}</td>
+      <td>${escapeHtml(l.details)}</td>
+    </tr>
+  `).join("");
+}
+
+document.addEventListener("DOMContentLoaded", initAdminPanel);
