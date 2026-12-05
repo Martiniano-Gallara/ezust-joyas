@@ -200,7 +200,7 @@ body.admin-login-body {
   align-items: center;
   justify-content: space-between;
   border-bottom: 1px solid var(--border-subtle);
-  background: rgba(255, 255, 255, 0.45);
+  background: #FFFFFF;
 }
 
 .brand-link {
@@ -211,8 +211,9 @@ body.admin-login-body {
   color: var(--ink-primary);
 }
 
+.brand-logo-gold,
 .brand-logo-dark {
-  height: 36px;
+  height: 42px;
   width: auto;
   object-fit: contain;
 }
