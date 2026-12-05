@@ -558,21 +558,31 @@ ol {
   will-change: transform;
 }
 
-.hero-cinematic-img {
+.hero-mural-track {
   position: absolute;
   top: 0;
   left: 0;
   height: 100%;
-  width: auto;
-  min-width: 125vw;
-  min-height: 100%;
-  max-width: none;
-  object-fit: cover;
-  object-position: left center;
-  filter: brightness(1.12) contrast(1.01) saturate(1.08);
+  width: max-content;
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 0;
   will-change: transform;
   transform: translate3d(0, 0, 0);
-  animation: heroMuralPan 48s cubic-bezier(0.42, 0, 0.58, 1) infinite alternate;
+  animation: heroMuralPan 95s linear infinite;
+}
+
+.hero-mural-tile {
+  height: 100%;
+  width: auto;
+  max-width: none;
+  flex: 0 0 auto;
+  display: block;
+  filter: brightness(1.12) contrast(1.01) saturate(1.08);
+}
+
+.hero-mural-tile--mirror {
+  transform: scaleX(-1);
 }
 
 @keyframes heroMuralPan {
@@ -581,7 +591,7 @@ ol {
   }
 
   100% {
-    transform: translate3d(calc(100vw - 100%), 0, 0);
+    transform: translate3d(-50%, 0, 0);
   }
 }
 
@@ -3621,20 +3631,12 @@ ol {
     display: flex !important;
   }
 
-  .hero-cinematic-img {
-    position: absolute !important;
-    top: 0 !important;
-    left: 0 !important;
-    height: 100% !important;
-    width: auto !important;
-    min-width: 100% !important;
-    max-width: none !important;
-    object-fit: cover !important;
-    object-position: left center !important;
+  .hero-mural-track {
+    animation: heroMuralPan 72s linear infinite !important;
+  }
+
+  .hero-mural-tile {
     filter: brightness(1.1) contrast(1.01) saturate(1.08);
-    will-change: transform;
-    transform: translate3d(0, 0, 0);
-    animation: heroMuralPan 38s cubic-bezier(0.42, 0, 0.58, 1) infinite alternate !important;
   }
 
   /* Omni-directional light & warm gradient so text is readable while letting the mural shine */

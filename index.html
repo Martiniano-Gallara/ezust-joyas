@@ -22,7 +22,7 @@
   <meta property="og:image" content="assets/img/hero_bride_gold.jpg">
 
   <!-- Stylesheet (cache-busted for mobile updates) -->
-  <link rel="stylesheet" href="css/style.css?v=20261205_hero_shadow_v5">
+  <link rel="stylesheet" href="css/style.css?v=20261205_hero_loop_v6">
   <link rel="icon" type="image/svg+xml" href="assets/logo-symbol.svg">
 </head>
 
@@ -122,10 +122,14 @@
   <!-- 4K Fullscreen Cinematographic Hero Section -->
   <section class="hero-cinematic-section" id="inicio">
 
-    <!-- Background Macro Jewelry Visual with Parallax -->
+    <!-- Background Macro Jewelry Visual with Seamless Continuous Pan -->
     <div class="hero-cinematic-bg-wrapper" id="heroBgWrapper">
-      <img src="assets/img/hero_jungle.png" alt="EZÜST Joyas - mural selvático, identidad de marca" class="hero-cinematic-img"
-        id="heroCinematicImg">
+      <div class="hero-mural-track" id="heroCinematicImg">
+        <img src="assets/img/hero_jungle.png" alt="EZÜST Joyas - mural selvático, identidad de marca" class="hero-mural-tile">
+        <img src="assets/img/hero_jungle.png" alt="" aria-hidden="true" class="hero-mural-tile hero-mural-tile--mirror">
+        <img src="assets/img/hero_jungle.png" alt="" aria-hidden="true" class="hero-mural-tile">
+        <img src="assets/img/hero_jungle.png" alt="" aria-hidden="true" class="hero-mural-tile hero-mural-tile--mirror">
+      </div>
       <!-- Vignette and Gradient Caustic Layers -->
       <div class="hero-cinematic-gradient-left"></div>
       <div class="hero-cinematic-vignette"></div>
