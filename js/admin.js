@@ -509,7 +509,7 @@ function addProductVariantRow(v = null) {
     <input type="text" class="form-control var-size" placeholder="Talle/Medida" value="${escapeHtml(v?.size || "Única")}">
     <input type="text" class="form-control var-model" placeholder="Modelo" value="${escapeHtml(v?.model || "Original Atelier")}">
     <input type="text" class="form-control var-sku" placeholder="SKU variante" value="${escapeHtml(v?.sku || "")}">
-    <input type="number" min="0" class="form-control var-stock" title="Stock" placeholder="Stock" value="${v ? v.stock : 5}">
+    <input type="number" min="0" class="form-control var-stock" title="Stock" placeholder="Stock" value="${v ? v.stock : 0}">
     <input type="number" min="0" class="form-control var-min" title="Stock mínimo" placeholder="Mín" value="${v ? v.minStock : 3}">
     <input type="number" class="form-control var-delta" title="Diferencia precio ARS" placeholder="Δ $" value="${v ? v.priceDeltaARS : 0}">
     <button type="button" class="btn-danger btn-sm" onclick="this.parentElement.remove()" title="Quitar variante">✕</button>

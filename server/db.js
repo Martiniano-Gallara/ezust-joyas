@@ -900,7 +900,7 @@ function createDatabase(dbPath = DB_PATH) {
             p.category,
             p.subcategory,
             p.priceARS,
-            p.costARS,
+            0,
             p.image,
             p.hoverImage,
             JSON.stringify(gallery),
@@ -924,7 +924,7 @@ function createDatabase(dbPath = DB_PATH) {
               primaryMetal,
               sz,
               "Original Atelier",
-              5
+              0
             );
           });
         }
