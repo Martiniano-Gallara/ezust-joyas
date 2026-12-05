@@ -1473,9 +1473,10 @@ ol {
 /* Product Card */
 .product-card {
   background: var(--bg-card);
-  border-radius: var(--radius-sm);
+  border-radius: 8px;
   overflow: hidden;
-  border: 1px solid rgba(197, 168, 128, 0.15);
+  border: 1px solid rgba(200, 169, 118, 0.24);
+  box-shadow: 0 6px 20px rgba(30, 27, 24, 0.04);
   transition: var(--transition-smooth);
   display: flex;
   flex-direction: column;
@@ -1483,25 +1484,26 @@ ol {
 }
 
 .product-card:hover {
-  transform: translateY(-6px);
-  box-shadow: var(--shadow-lg);
+  transform: translateY(-5px);
+  box-shadow: 0 16px 36px rgba(30, 27, 24, 0.09);
   border-color: var(--gold-primary);
 }
 
 .product-badge-tag {
   position: absolute;
-  top: 1rem;
-  left: 1rem;
+  top: 0.75rem;
+  left: 0.75rem;
   z-index: 5;
-  background: rgba(18, 17, 16, 0.85);
+  background: rgba(20, 18, 16, 0.86);
   color: var(--gold-light);
-  font-size: 0.65rem;
-  letter-spacing: 0.15em;
+  font-size: 0.6rem;
+  font-weight: 600;
+  letter-spacing: 0.14em;
   text-transform: uppercase;
-  padding: 0.3rem 0.7rem;
-  border-radius: var(--radius-sm);
-  backdrop-filter: blur(4px);
-  border: 1px solid rgba(197, 168, 128, 0.3);
+  padding: 0.28rem 0.62rem;
+  border-radius: 4px;
+  backdrop-filter: blur(6px);
+  border: 1px solid rgba(200, 169, 118, 0.32);
 }
 
 .product-media-container {
@@ -1600,43 +1602,50 @@ ol {
 
 /* Product Info */
 .product-info {
-  padding: 1.4rem 1.25rem 1.25rem;
+  padding: 1.15rem 1.1rem 1.15rem;
   display: flex;
   flex-direction: column;
   flex-grow: 1;
 }
 
 .product-category-sub {
-  font-size: 0.68rem;
-  letter-spacing: 0.18em;
+  font-size: 0.64rem;
+  letter-spacing: 0.16em;
   text-transform: uppercase;
   color: var(--gold-dark);
-  margin-bottom: 0.35rem;
-  font-weight: 500;
+  margin-bottom: 0.3rem;
+  font-weight: 600;
 }
 
 .product-title {
   font-family: var(--font-serif);
-  font-size: 1.2rem;
+  font-size: 1.14rem;
   font-weight: 500;
-  line-height: 1.3;
-  margin-bottom: 0.6rem;
+  line-height: 1.28;
+  margin-bottom: 0.55rem;
   color: var(--text-primary);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  min-height: 2.56em;
 }
 
 .product-metals-list {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
-  margin-bottom: 0.8rem;
+  gap: 0.4rem;
+  margin-bottom: 0.75rem;
+  min-width: 0;
 }
 
 .metal-dot {
-  width: 10px;
-  height: 10px;
+  width: 9px;
+  height: 9px;
+  flex-shrink: 0;
   border-radius: var(--radius-full);
   display: inline-block;
-  border: 1px solid rgba(0, 0, 0, 0.15);
+  border: 1px solid rgba(0, 0, 0, 0.14);
 }
 
 .metal-gold {
@@ -1648,54 +1657,69 @@ ol {
 }
 
 .metal-label-text {
-  font-size: 0.7rem;
+  font-size: 0.72rem;
   color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .product-pricing {
   margin-top: auto;
-  padding-top: 0.8rem;
+  padding-top: 0.7rem;
   border-top: 1px solid var(--border-light);
   display: flex;
-  justify-content: space-between;
-  align-items: baseline;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.18rem;
 }
 
 .product-price {
-  font-size: 1.1rem;
+  font-size: 1.16rem;
   font-weight: 600;
   color: var(--text-primary);
   font-family: var(--font-sans);
+  white-space: nowrap;
+  line-height: 1.2;
 }
 
 .product-installments {
-  font-size: 0.7rem;
+  font-size: 0.72rem;
   color: var(--gold-dark);
   font-weight: 500;
+  line-height: 1.3;
 }
 
 .btn-add-bag-card {
   width: 100%;
-  margin-top: 0.9rem;
-  padding: 0.7rem;
-  font-size: 0.72rem;
-  letter-spacing: 0.16em;
+  margin-top: 0.85rem;
+  padding: 0.72rem 0.85rem;
+  font-size: 0.7rem;
+  letter-spacing: 0.13em;
   text-transform: uppercase;
   font-weight: 600;
   background: var(--bg-secondary);
   color: var(--text-primary);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-sm);
+  border: 1px solid rgba(154, 123, 84, 0.3);
+  border-radius: 5px;
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 0.5rem;
+  gap: 0.45rem;
+  white-space: nowrap;
+  transition: var(--transition-fast);
+  cursor: pointer;
+}
+
+.btn-add-bag-card svg {
+  flex-shrink: 0;
 }
 
 .btn-add-bag-card:hover {
   background: var(--gold-gradient);
   color: var(--text-primary);
   border-color: var(--gold-bright);
+  box-shadow: 0 4px 14px rgba(200, 169, 118, 0.28);
 }
 
 /* --- Craftsmanship / Quality Education Section --- */
@@ -3543,6 +3567,11 @@ ol {
     width: auto;
   }
 
+  .products-grid {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 1.25rem;
+  }
+
   .manifesto-grid,
   .quality-grid,
   .unboxing-grid,
@@ -4003,6 +4032,7 @@ ol {
   .metal-dot {
     width: 7px !important;
     height: 7px !important;
+    flex-shrink: 0 !important;
   }
 
   .metal-label-text {
@@ -4026,16 +4056,17 @@ ol {
 
   .product-price,
   .catalog-page-body .product-price {
-    font-size: 0.88rem !important;
+    font-size: 0.92rem !important;
     font-weight: 700 !important;
     color: #1A1816 !important;
-    line-height: 1.1 !important;
+    line-height: 1.15 !important;
+    white-space: nowrap !important;
     font-family: var(--font-sans) !important;
   }
 
   .product-installments,
   .catalog-page-body .product-installments {
-    font-size: 0.56rem !important;
+    font-size: 0.6rem !important;
     color: #8C6D41 !important;
     line-height: 1.2 !important;
     font-weight: 500 !important;
@@ -4044,12 +4075,12 @@ ol {
   .btn-add-bag-card,
   .catalog-page-body .btn-add-bag-card {
     width: 100% !important;
-    margin-top: 0.25rem !important;
-    padding: 0.42rem 0.3rem !important;
+    margin-top: 0.35rem !important;
+    padding: 0.5rem 0.4rem !important;
     font-size: 0.62rem !important;
-    letter-spacing: 0.06em !important;
+    letter-spacing: 0.08em !important;
     font-weight: 600 !important;
-    gap: 0.3rem !important;
+    gap: 0.32rem !important;
     border-radius: 4px !important;
     white-space: nowrap !important;
   }
@@ -4835,8 +4866,14 @@ ol {
   font-weight: 600;
 }
 
-.catalog-page-body .product-info {
-  padding: 1.4rem 1.2rem;
+@media (min-width: 641px) {
+  .catalog-page-body .product-info {
+    padding: 1.25rem 1.15rem;
+  }
+
+  .catalog-page-body .product-pricing {
+    margin-bottom: 0.9rem;
+  }
 }
 
 .catalog-page-body .product-category-sub {
@@ -4873,18 +4910,19 @@ ol {
   display: flex;
   flex-direction: column;
   gap: 0.2rem;
-  margin-bottom: 1.1rem;
+  margin-bottom: 0.9rem;
 }
 
 .catalog-page-body .product-price {
   font-family: var(--font-sans);
-  font-size: 1.25rem;
+  font-size: 1.2rem;
   font-weight: 600;
   color: #1A1816;
+  white-space: nowrap;
 }
 
 .catalog-page-body .product-installments {
-  font-size: 0.75rem;
+  font-size: 0.74rem;
   color: #787168;
 }
 
@@ -4893,16 +4931,17 @@ ol {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 0.5rem;
-  padding: 0.75rem;
+  gap: 0.45rem;
+  padding: 0.72rem 0.85rem;
   background: #1A1816;
   color: #FAF8F5;
-  font-size: 0.72rem;
+  font-size: 0.7rem;
   font-weight: 600;
-  letter-spacing: 0.14em;
+  letter-spacing: 0.13em;
   text-transform: uppercase;
-  border-radius: 4px;
+  border-radius: 5px;
   border: 1px solid #1A1816;
+  white-space: nowrap;
   transition: all 0.3s ease;
   cursor: pointer;
 }
