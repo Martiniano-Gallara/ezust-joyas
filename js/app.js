@@ -452,13 +452,37 @@ function syncCurrencyDropdownOptions() {
 
 function syncCatalogCategoryButtons() {
   const bar = document.querySelector(".filter-categories");
-  if (!bar || !liveStoreBootstrap?.categories?.length) return;
-  bar.innerHTML = `
-    <button class="filter-btn ${state.currentCategory === "all" ? "active" : ""}" data-category="all">Todas las Joyas</button>
-    ${liveStoreBootstrap.categories.map(c => `
-      <button class="filter-btn ${state.currentCategory === c.slug ? "active" : ""}" data-category="${c.slug}">${c.name}</button>
-    `).join("")}
-  `;
+  if (bar && liveStoreBootstrap?.categories?.length) {
+    bar.innerHTML = `
+      <button class="filter-btn ${state.currentCategory === "all" ? "active" : ""}" data-category="all">Todas las Joyas</button>
+      ${liveStoreBootstrap.categories.map(c => `
+        <button class="filter-btn ${state.currentCategory === c.slug ? "active" : ""}" data-category="${c.slug}">${c.name}</button>
+      `).join("")}
+    `;
+  }
+  decorateCatalogCategoryButtons();
+}
+
+const CATEGORY_FALLBACK_IMAGES = {
+  all: "assets/img/silver_rings_necklace_real.jpg",
+  anillos: "assets/products_hq/ez-real-01_main.jpg",
+  collares: "assets/products_hq/ez-real-19_main.jpg",
+  pulseras: "assets/img/product_bracelet_layering.jpg",
+  aros: "assets/products_hq/ez-real-04_main.jpg",
+  nupcial: "assets/products_hq/ez-real-08_main.jpg"
+};
+
+function decorateCatalogCategoryButtons() {
+  const products = getCatalogProducts();
+  document.querySelectorAll(".filter-btn").forEach(button => {
+    const category = button.dataset.category;
+    const existingLabel = button.querySelector(".filter-category-label");
+    const label = existingLabel ? existingLabel.textContent.trim() : button.textContent.trim();
+    const product = category === "all" ? products[0] : products.find(item => item.category === category);
+    const imgSrc = (product && product.image) || CATEGORY_FALLBACK_IMAGES[category] || "assets/img/ezust_emblem_square.jpg";
+    button.hidden = false;
+    button.innerHTML = `<span class="filter-category-image"><img src="${imgSrc}" alt="${label}" loading="lazy"></span><span class="filter-category-label">${label}</span>`;
+  });
 }
 
 // --- DOM Elements ---
@@ -473,6 +497,7 @@ document.addEventListener("DOMContentLoaded", () => {
   preventPageZoom();
   initHeader();
   initHeroCinematics();
+  decorateCatalogCategoryButtons();
   renderProducts();
   initFilterCategoriesScroll();
   initTestimonialsCarousel();
@@ -657,6 +682,8 @@ function getCatalogProducts() {
 function renderProducts() {
   const grid = document.getElementById("productsGrid");
   if (!grid) return;
+
+  decorateCatalogCategoryButtons();
 
   let filtered = [...getCatalogProducts()];
 

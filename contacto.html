@@ -348,6 +348,62 @@
         </div>
       </div>
 
+      <section id="medidas" class="contact-form-section" style="scroll-margin-top: 2rem;">
+        <div class="measure-guide-heading">
+          <span class="section-tag">Guía de compra</span>
+          <h2 class="section-title">Guía de <em>Medidas</em></h2>
+        </div>
+        <div class="measure-method-tabs" role="tablist" aria-label="Método para medir el talle">
+          <button type="button" class="measure-tab active" id="measureTabRing" role="tab" aria-selected="true" aria-controls="measurePanelRing" onclick="showMeasureMethod('ring')">Tengo un anillo</button>
+          <button type="button" class="measure-tab" id="measureTabFinger" role="tab" aria-selected="false" aria-controls="measurePanelFinger" onclick="showMeasureMethod('finger')">Mido mi dedo</button>
+        </div>
+        <div class="measure-method-panel active" id="measurePanelRing" role="tabpanel" aria-labelledby="measureTabRing">
+          <h3>Compará con un anillo que te quede bien</h3>
+          <p>Apoyá tu anillo sobre el círculo y mové el control hasta que el borde interior coincida con el círculo.</p>
+          <label class="measure-control-label" for="ringDiameterSlider">Ajustá el círculo al tamaño interior de tu anillo</label>
+          <input class="measure-range" id="ringDiameterSlider" type="range" min="14" max="24" step="0.1" value="17.2" oninput="updateRingGuide()" aria-label="Diámetro interior del anillo en milímetros">
+          <div class="ring-guide-result">
+            <div class="ring-guide-circle-wrap"><div class="ring-guide-circle" id="guideRingCircle"></div></div>
+            <div><strong id="ringGuideSize">Talle aproximado 14</strong><span id="ringGuideDiameter">Diámetro interior: 17,2 mm</span></div>
+          </div>
+          <details class="measure-calibration">
+            <summary>¿El círculo no coincide? Ajustá el tamaño de pantalla</summary>
+            <p>Las pantallas tienen distintos tamaños. Al 100 % de zoom, mové este control hasta que la barra mida lo mismo que el ancho de tu tarjeta bancaria.</p>
+            <label class="measure-control-label" for="screenScaleSlider">Ancho de referencia de la tarjeta: 85,6 mm</label>
+            <input class="measure-range" id="screenScaleSlider" type="range" min="2" max="7" step="0.01" value="3.78" oninput="updateRingGuide()" aria-label="Ajuste de escala de pantalla">
+            <div class="credit-card-reference-track"><div class="credit-card-reference"><span>85,6 mm</span></div></div>
+          </details>
+        </div>
+        <div class="measure-method-panel" id="measurePanelFinger" role="tabpanel" aria-labelledby="measureTabFinger" hidden>
+          <h3>Medí el contorno de tu dedo</h3>
+          <ol class="measure-steps">
+            <li>Cortá una tira fina de papel y rodeá la base del dedo sin apretar.</li>
+            <li>Marcá dónde se encuentran los extremos y estirá la tira sobre una regla.</li>
+            <li>Ingresá el largo medido en milímetros. Si estás entre dos talles, consultanos antes de elegir.</li>
+          </ol>
+          <label class="measure-control-label" for="fingerCircumference">Contorno del dedo (milímetros)</label>
+          <div class="measure-input-row"><input id="fingerCircumference" type="number" min="40" max="75" step="1" value="54" inputmode="decimal" oninput="updateFingerGuide()"><span>mm</span></div>
+          <div class="finger-guide-result" aria-live="polite"><strong id="fingerGuideSize">Talle aproximado 14</strong><span id="fingerGuideDiameter">Diámetro equivalente: 17,2 mm</span></div>
+        </div>
+        <p class="measure-disclaimer">La medida en casa es orientativa: el ancho del anillo, la temperatura y el momento del día pueden influir. Escribinos para confirmar tu talle.</p>
+        <a class="card-action-link" href="https://wa.me/5493576415867?text=Hola%2C%20necesito%20ayuda%20para%20confirmar%20una%20medida%20de%20anillo." target="_blank" rel="noopener">
+          <span>Consultar mi medida por WhatsApp</span><span>→</span>
+        </a>
+      </section>
+
+      <section id="cuidados" class="contact-form-section" style="scroll-margin-top: 2rem;">
+        <div class="form-info-col">
+          <span class="section-tag">Cuidado de tus piezas</span>
+          <h2 class="section-title">Consejos de <em>Cuidados</em></h2>
+          <p style="color: var(--text-secondary); line-height: 1.7;">
+            Guardá cada joya por separado en su estuche o en una bolsa suave para evitar rayaduras. Evitá el contacto
+            directo con perfumes, cremas, productos de limpieza y agua con cloro; quitátela antes de bañarte o hacer
+            actividad física. Para limpiarla, usá un paño suave y seco. Si necesitás una limpieza más profunda,
+            consultanos para cuidar correctamente el material y el acabado de tu pieza.
+          </p>
+        </div>
+      </section>
+
     </div>
   </main>
 
@@ -398,9 +454,13 @@
         <span>Información & Contacto</span>
         <span>→</span>
       </a>
-      <a href="https://wa.me/5493576467389" target="_blank" rel="noopener" class="mobile-nav-link" style="color: var(--gold-bright);">
-        <span>Atención WhatsApp</span>
-        <span>💬</span>
+      <a href="#medidas" class="mobile-nav-link">
+        <span>Medidas</span>
+        <span>→</span>
+      </a>
+      <a href="#cuidados" class="mobile-nav-link">
+        <span>Cuidados</span>
+        <span>→</span>
       </a>
     </div>
     <div class="mobile-nav-footer">
@@ -492,6 +552,52 @@
   <!-- Scripts -->
   <script src="js/app.js?v=20261205_unified_v1"></script>
   <script>
+    function showMeasureMethod(method) {
+      const ringMode = method === 'ring';
+      document.getElementById('measureTabRing').classList.toggle('active', ringMode);
+      document.getElementById('measureTabRing').setAttribute('aria-selected', String(ringMode));
+      document.getElementById('measureTabFinger').classList.toggle('active', !ringMode);
+      document.getElementById('measureTabFinger').setAttribute('aria-selected', String(!ringMode));
+      document.getElementById('measurePanelRing').hidden = !ringMode;
+      document.getElementById('measurePanelRing').classList.toggle('active', ringMode);
+      document.getElementById('measurePanelFinger').hidden = ringMode;
+      document.getElementById('measurePanelFinger').classList.toggle('active', !ringMode);
+    }
+
+    function closestArgentineRingSize(circumferenceMm) {
+      return Math.max(4, Math.min(35, Math.round(circumferenceMm - 40)));
+    }
+
+    function updateRingGuide() {
+      const scale = Number(document.getElementById('screenScaleSlider').value);
+      const diameter = Number(document.getElementById('ringDiameterSlider').value);
+      const circumference = Math.PI * diameter;
+      const size = closestArgentineRingSize(circumference);
+      document.querySelector('.credit-card-reference').style.width = `${85.6 * scale}px`;
+      const circle = document.getElementById('guideRingCircle');
+      circle.style.width = `${diameter * scale}px`;
+      circle.style.height = `${diameter * scale}px`;
+      document.getElementById('ringGuideSize').textContent = `Talle aproximado ${size}`;
+      document.getElementById('ringGuideDiameter').textContent = `Diámetro interior: ${diameter.toFixed(1).replace('.', ',')} mm`;
+    }
+
+    function updateFingerGuide() {
+      const input = document.getElementById('fingerCircumference');
+      const circumference = Number(input.value);
+      if (!Number.isFinite(circumference) || circumference < 40 || circumference > 75) {
+        document.getElementById('fingerGuideSize').textContent = 'Ingresá una medida entre 40 y 75 mm';
+        document.getElementById('fingerGuideDiameter').textContent = '';
+        return;
+      }
+      const size = closestArgentineRingSize(circumference);
+      const diameter = circumference / Math.PI;
+      document.getElementById('fingerGuideSize').textContent = `Talle aproximado ${size}`;
+      document.getElementById('fingerGuideDiameter').textContent = `Diámetro equivalente: ${diameter.toFixed(1).replace('.', ',')} mm`;
+    }
+
+    updateRingGuide();
+    updateFingerGuide();
+
     // Form submission to WhatsApp
     document.getElementById('contactInquiryForm')?.addEventListener('submit', function (e) {
       e.preventDefault();
