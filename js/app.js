@@ -478,7 +478,7 @@ function decorateCatalogCategoryButtons() {
     const category = button.dataset.category;
     const existingLabel = button.querySelector(".filter-category-label");
     const label = existingLabel ? existingLabel.textContent.trim() : button.textContent.trim();
-    const product = category === "all" ? products[0] : products.find(item => item.category === category);
+    const product = category === "all" ? null : products.find(item => item.category === category);
     const imgSrc = (product && product.image) || CATEGORY_FALLBACK_IMAGES[category] || "assets/img/ezust_emblem_square.jpg";
     button.hidden = false;
     button.innerHTML = `<span class="filter-category-image"><img src="${imgSrc}" alt="${label}" loading="lazy"></span><span class="filter-category-label">${label}</span>`;

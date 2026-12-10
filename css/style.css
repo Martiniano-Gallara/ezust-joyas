@@ -1345,11 +1345,11 @@ ol {
   width: 100%;
   min-width: 0;
   max-width: 100%;
-  background: linear-gradient(135deg, #1B1815 0%, #2A231B 100%);
-  border: 1px solid rgba(200, 169, 118, 0.34);
+  background: linear-gradient(135deg, #F3ECE0 0%, #EAE0CF 100%);
+  border: 1px solid rgba(154, 123, 84, 0.25);
   border-radius: 14px;
-  padding: 1.15rem 1.4rem;
-  box-shadow: 0 12px 32px rgba(24, 20, 15, 0.14);
+  padding: 0.75rem 0.9rem;
+  box-shadow: 0 6px 20px rgba(30, 27, 24, 0.05);
 }
 
 .filter-categories {
@@ -1357,7 +1357,7 @@ ol {
   flex-wrap: nowrap;
   align-items: flex-start;
   justify-content: safe center;
-  gap: clamp(0.85rem, 2.4vw, 1.85rem);
+  gap: clamp(0.75rem, 2vw, 1.5rem);
   overflow-x: auto;
   overflow-y: hidden;
   white-space: nowrap;
@@ -1369,7 +1369,7 @@ ol {
   cursor: grab;
   user-select: none;
   -webkit-user-select: none;
-  padding: 0.25rem 0.25rem 0.15rem;
+  padding: 0.1rem 0.15rem;
   width: 100%;
   min-width: 0;
 }
@@ -1385,17 +1385,17 @@ ol {
 
 .filter-btn {
   flex: 0 0 auto;
-  width: 104px;
+  width: 112px;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 0.55rem;
+  gap: 0.45rem;
   white-space: normal;
-  padding: 0.2rem;
+  padding: 0.15rem;
   font-size: 0.68rem;
-  letter-spacing: 0.14em;
+  letter-spacing: 0.12em;
   text-transform: uppercase;
-  color: rgba(250, 248, 245, 0.88);
+  color: #4E453B;
   border: 0;
   border-radius: 0;
   background: transparent;
@@ -1407,19 +1407,19 @@ ol {
 .filter-btn:hover,
 .filter-btn.active {
   background: transparent;
-  color: var(--gold-bright);
+  color: #1A1714;
   border: 0;
 }
 
 .filter-category-image {
-  width: 82px;
-  height: 82px;
+  width: 98px;
+  height: 98px;
   display: block;
   overflow: hidden;
   border-radius: 50%;
-  border: 2px solid rgba(230, 202, 158, 0.42);
-  background: #2C261F;
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.28);
+  border: 2px solid rgba(154, 123, 84, 0.4);
+  background: #FAF8F5;
+  box-shadow: 0 4px 14px rgba(30, 27, 24, 0.1);
   transition: border-color 0.25s ease, box-shadow 0.25s ease, transform 0.25s ease;
 }
 
@@ -1439,8 +1439,8 @@ ol {
 
 .filter-btn:hover .filter-category-image,
 .filter-btn.active .filter-category-image {
-  border-color: var(--gold-bright);
-  box-shadow: 0 0 0 3px rgba(230, 202, 158, 0.24), 0 8px 22px rgba(0, 0, 0, 0.35);
+  border-color: #9A7B54;
+  box-shadow: 0 0 0 3px rgba(200, 169, 118, 0.35), 0 8px 18px rgba(30, 27, 24, 0.16);
   transform: translateY(-2px);
 }
 
@@ -4169,16 +4169,18 @@ ol {
   }
 
   .filter-categories-wrap {
-    padding: 0.9rem 0.65rem;
-    border-radius: 10px;
+    padding: 0.55rem 0.4rem;
+    border-radius: 12px;
+    -webkit-mask-image: none;
+    mask-image: none;
   }
 
   .filter-categories {
     overflow-x: auto;
     flex-wrap: nowrap;
     justify-content: flex-start;
-    gap: 0.75rem;
-    padding: 0.2rem 0.4rem;
+    gap: 0.65rem;
+    padding: 0.1rem 0.25rem;
     -webkit-overflow-scrolling: touch;
     scrollbar-width: none;
   }
@@ -4188,17 +4190,17 @@ ol {
   }
 
   .filter-btn {
-    width: 82px;
-    padding: 0.15rem;
+    width: 92px;
+    padding: 0.1rem;
     font-size: 0.6rem;
-    letter-spacing: 0.1em;
-    flex: 0 0 82px;
-    gap: 0.4rem;
+    letter-spacing: 0.08em;
+    flex: 0 0 92px;
+    gap: 0.35rem;
   }
 
   .filter-category-image {
-    width: 68px;
-    height: 68px;
+    width: 84px;
+    height: 84px;
   }
 
   .catalog-sort-wrap {
@@ -4955,32 +4957,32 @@ ol {
 }
 
 /* The category filters themselves are the round, tappable category tiles. */
-.catalog-page-body .filter-categories { align-items: flex-start; justify-content: safe center; gap: clamp(.85rem, 2.4vw, 1.85rem); padding: .25rem .25rem .15rem; }
+.catalog-page-body .filter-categories { align-items: flex-start; justify-content: safe center; gap: clamp(.75rem, 2vw, 1.5rem); padding: .1rem .15rem; }
 .catalog-page-body .filter-btn {
-  width: 104px;
-  padding: .2rem;
+  width: 112px;
+  padding: .15rem;
   display: flex;
-  flex: 0 0 104px;
+  flex: 0 0 112px;
   flex-direction: column;
   align-items: center;
-  gap: .55rem;
+  gap: .45rem;
   border: 0;
   border-radius: 0;
   background: transparent;
   box-shadow: none;
-  color: rgba(250, 248, 245, 0.88);
+  color: #4E453B;
   white-space: normal;
-  letter-spacing: .14em;
+  letter-spacing: .12em;
   font-size: .68rem;
 }
 .catalog-page-body .filter-btn.active,
-.catalog-page-body .filter-btn:hover { background: transparent; color: var(--gold-bright) !important; border: 0 !important; box-shadow: none; transform: none; }
+.catalog-page-body .filter-btn:hover { background: transparent; color: #1A1714 !important; border: 0 !important; box-shadow: none; transform: none; }
 .catalog-page-body .filter-btn[hidden] { display: none !important; }
 .catalog-page-body .filter-btn.active::before { content: none !important; }
 .catalog-page-body .filter-btn:hover .filter-category-image,
-.catalog-page-body .filter-btn.active .filter-category-image { border-color: var(--gold-bright); box-shadow: 0 0 0 3px rgba(230,202,158,.24), 0 8px 22px rgba(0,0,0,.35); transform: translateY(-2px); }
+.catalog-page-body .filter-btn.active .filter-category-image { border-color: #9A7B54; box-shadow: 0 0 0 3px rgba(200,169,118,.35), 0 8px 18px rgba(30,27,24,.16); transform: translateY(-2px); }
 .catalog-page-body .filter-btn:hover .filter-category-image img { transform: scale(1.07); }
-.catalog-page-body .filter-btn:focus-visible { outline: 2px solid var(--gold-bright); outline-offset: 3px; }
+.catalog-page-body .filter-btn:focus-visible { outline: 2px solid #9A7B54; outline-offset: 3px; }
 
 .catalog-page-body .sort-label {
   color: #6E675E;
