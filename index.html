@@ -172,13 +172,69 @@
     <!-- Bottom Hallmarks Bar -->
     <div class="hero-bottom-bar">
       <div class="container hero-bottom-inner">
-        <a href="#colecciones" class="hero-scroll-indicator" aria-label="Desplazarse hacia abajo">
+        <a href="#catalogo" class="hero-scroll-indicator" aria-label="Desplazarse hacia abajo">
           <span class="scroll-label">EXPLORAR</span>
           <div class="scroll-needle"></div>
         </a>
       </div>
     </div>
 
+  </section>
+
+  <!-- Interactive Product Catalog Section -->
+  <section class="catalog-section section-spacing" id="catalogo">
+    <div class="container">
+
+      <div class="section-header text-center">
+        <span class="section-tag">Catálogo de Joyas</span>
+        <h2 class="section-title">Piezas de <em>Alta Distinción</em></h2>
+      </div>
+
+      <!-- Filters & Sorting Bar -->
+      <div class="catalog-filters-bar">
+        <div class="filter-categories-wrap">
+          <button class="filter-scroll-btn filter-scroll-left hidden" aria-label="Desplazar categorías a la izquierda" type="button">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="15 18 9 12 15 6"></polyline></svg>
+          </button>
+          <div class="filter-categories">
+            <button class="filter-btn active" data-category="all">Todas las Joyas</button>
+            <button class="filter-btn" data-category="anillos">Anillos</button>
+            <button class="filter-btn" data-category="collares">Collares</button>
+            <button class="filter-btn" data-category="pulseras">Pulseras</button>
+            <button class="filter-btn" data-category="aros">Aros</button>
+            <button class="filter-btn" data-category="nupcial">Nupcial</button>
+          </div>
+          <button class="filter-scroll-btn filter-scroll-right" aria-label="Desplazar categorías a la derecha" type="button">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="9 18 15 12 9 6"></polyline></svg>
+          </button>
+        </div>
+
+        <div class="catalog-sort-wrap">
+          <span class="sort-label">Ordenar:</span>
+          <select class="sort-select" id="catalogSort" aria-label="Ordenar catálogo">
+            <option value="featured">Destacados Atelier</option>
+            <option value="low-price">Menor a Mayor Precio</option>
+            <option value="high-price">Mayor a Menor Precio</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Dynamic Product Cards Grid (Limited to 4 on Home) -->
+      <div class="products-grid" id="productsGrid" data-limit="4">
+        <!-- Injected via app.js -->
+      </div>
+
+      <!-- Ver Más CTA Linking to Catalog Page -->
+      <div class="text-center" style="margin-top: 3.5rem;">
+        <a href="catalogo.html" class="btn-luxury btn-primary" style="padding: 1.1rem 3.2rem; font-size: 0.82rem; letter-spacing: 0.22em;">
+          <span>Ver Más Joyas del Catálogo</span>
+          <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path d="M5 12h14M12 5l7 7-7 7" />
+          </svg>
+        </a>
+      </div>
+
+    </div>
   </section>
 
   <!-- Featured Collections Section -->
@@ -267,62 +323,6 @@
           </div>
         </div>
 
-      </div>
-
-    </div>
-  </section>
-
-  <!-- Interactive Product Catalog Section -->
-  <section class="catalog-section section-spacing" id="catalogo">
-    <div class="container">
-
-      <div class="section-header text-center">
-        <span class="section-tag">Catálogo de Joyas</span>
-        <h2 class="section-title">Piezas de <em>Alta Distinción</em></h2>
-      </div>
-
-      <!-- Filters & Sorting Bar -->
-      <div class="catalog-filters-bar">
-        <div class="filter-categories-wrap">
-          <button class="filter-scroll-btn filter-scroll-left hidden" aria-label="Desplazar categorías a la izquierda" type="button">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="15 18 9 12 15 6"></polyline></svg>
-          </button>
-          <div class="filter-categories">
-            <button class="filter-btn active" data-category="all">Todas las Joyas</button>
-            <button class="filter-btn" data-category="anillos">Anillos</button>
-            <button class="filter-btn" data-category="collares">Collares</button>
-            <button class="filter-btn" data-category="pulseras">Pulseras</button>
-            <button class="filter-btn" data-category="aros">Aros</button>
-            <button class="filter-btn" data-category="nupcial">Nupcial</button>
-          </div>
-          <button class="filter-scroll-btn filter-scroll-right" aria-label="Desplazar categorías a la derecha" type="button">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="9 18 15 12 9 6"></polyline></svg>
-          </button>
-        </div>
-
-        <div class="catalog-sort-wrap">
-          <span class="sort-label">Ordenar:</span>
-          <select class="sort-select" id="catalogSort" aria-label="Ordenar catálogo">
-            <option value="featured">Destacados Atelier</option>
-            <option value="low-price">Menor a Mayor Precio</option>
-            <option value="high-price">Mayor a Menor Precio</option>
-          </select>
-        </div>
-      </div>
-
-      <!-- Dynamic Product Cards Grid (Limited to 4 on Home) -->
-      <div class="products-grid" id="productsGrid" data-limit="4">
-        <!-- Injected via app.js -->
-      </div>
-
-      <!-- Ver Más CTA Linking to Catalog Page -->
-      <div class="text-center" style="margin-top: 3.5rem;">
-        <a href="catalogo.html" class="btn-luxury btn-primary" style="padding: 1.1rem 3.2rem; font-size: 0.82rem; letter-spacing: 0.22em;">
-          <span>Ver Más Joyas del Catálogo</span>
-          <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-            <path d="M5 12h14M12 5l7 7-7 7" />
-          </svg>
-        </a>
       </div>
 
     </div>
@@ -609,7 +609,7 @@
 
 
   <!-- JavaScript Application -->
-  <script src="js/app.js?v=20261210_cat_beige_v10"></script>
+  <script src="js/app.js?v=20261210_cat_motion_v11"></script>
 </body>
 
 </html>

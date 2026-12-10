@@ -928,6 +928,49 @@ function initFilterCategoriesScroll() {
     }
 
     window.addEventListener("resize", updateArrows);
+
+    // Gentle continuous auto-pan when overflowing horizontally (pauses on interaction)
+    if (!slider.dataset.autoPanBound) {
+      slider.dataset.autoPanBound = "true";
+      let autoDir = 1;
+      let pauseUntil = Date.now() + 900;
+      let exactScroll = slider.scrollLeft;
+
+      const pauseAutoPan = (ms = 2400) => {
+        pauseUntil = Date.now() + ms;
+        exactScroll = slider.scrollLeft;
+      };
+
+      slider.addEventListener("touchstart", () => pauseAutoPan(3000), { passive: true });
+      slider.addEventListener("touchend", () => pauseAutoPan(2200), { passive: true });
+      slider.addEventListener("mouseenter", () => pauseAutoPan(3000));
+      slider.addEventListener("mouseleave", () => pauseAutoPan(900));
+      slider.addEventListener("mousedown", () => pauseAutoPan(3000));
+      slider.addEventListener("wheel", () => pauseAutoPan(2500), { passive: true });
+
+      const stepAutoPan = () => {
+        const now = Date.now();
+        const maxScroll = slider.scrollWidth - slider.clientWidth;
+        if (maxScroll > 4 && !isDown && now >= pauseUntil) {
+          slider.style.scrollBehavior = "auto";
+          exactScroll += autoDir * 0.45;
+          if (exactScroll >= maxScroll) {
+            exactScroll = maxScroll;
+            autoDir = -1;
+            pauseUntil = now + 1100;
+          } else if (exactScroll <= 0) {
+            exactScroll = 0;
+            autoDir = 1;
+            pauseUntil = now + 1100;
+          }
+          slider.scrollLeft = exactScroll;
+        } else {
+          exactScroll = slider.scrollLeft;
+        }
+        requestAnimationFrame(stepAutoPan);
+      };
+      requestAnimationFrame(stepAutoPan);
+    }
   });
 }
 
