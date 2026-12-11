@@ -929,39 +929,43 @@ function initFilterCategoriesScroll() {
 
     window.addEventListener("resize", updateArrows);
 
-    // Gentle continuous auto-pan when overflowing horizontally (pauses on interaction)
+    // Slow, time-based interactive ping-pong drift when overflowing horizontally
     if (!slider.dataset.autoPanBound) {
       slider.dataset.autoPanBound = "true";
       let autoDir = 1;
-      let pauseUntil = Date.now() + 900;
+      let pauseUntil = Date.now() + 700;
       let exactScroll = slider.scrollLeft;
+      let lastTs = performance.now();
 
-      const pauseAutoPan = (ms = 2400) => {
+      const pauseAutoPan = (ms = 2000) => {
         pauseUntil = Date.now() + ms;
         exactScroll = slider.scrollLeft;
       };
 
-      slider.addEventListener("touchstart", () => pauseAutoPan(3000), { passive: true });
-      slider.addEventListener("touchend", () => pauseAutoPan(2200), { passive: true });
-      slider.addEventListener("mouseenter", () => pauseAutoPan(3000));
-      slider.addEventListener("mouseleave", () => pauseAutoPan(900));
-      slider.addEventListener("mousedown", () => pauseAutoPan(3000));
-      slider.addEventListener("wheel", () => pauseAutoPan(2500), { passive: true });
+      slider.addEventListener("touchstart", () => pauseAutoPan(2600), { passive: true });
+      slider.addEventListener("touchend", () => pauseAutoPan(1800), { passive: true });
+      slider.addEventListener("mouseenter", () => pauseAutoPan(2500));
+      slider.addEventListener("mouseleave", () => pauseAutoPan(600));
+      slider.addEventListener("mousedown", () => pauseAutoPan(2600));
+      slider.addEventListener("wheel", () => pauseAutoPan(2000), { passive: true });
+      slider.addEventListener("click", () => pauseAutoPan(3200));
 
-      const stepAutoPan = () => {
+      const stepAutoPan = (ts) => {
+        const dt = Math.min(48, Math.max(0, ts - lastTs));
+        lastTs = ts;
         const now = Date.now();
         const maxScroll = slider.scrollWidth - slider.clientWidth;
         if (maxScroll > 4 && !isDown && now >= pauseUntil) {
           slider.style.scrollBehavior = "auto";
-          exactScroll += autoDir * 0.45;
+          exactScroll += autoDir * (dt * 0.011);
           if (exactScroll >= maxScroll) {
             exactScroll = maxScroll;
             autoDir = -1;
-            pauseUntil = now + 1100;
+            pauseUntil = now + 450;
           } else if (exactScroll <= 0) {
             exactScroll = 0;
             autoDir = 1;
-            pauseUntil = now + 1100;
+            pauseUntil = now + 450;
           }
           slider.scrollLeft = exactScroll;
         } else {
