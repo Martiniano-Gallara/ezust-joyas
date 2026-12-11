@@ -1,7 +1,3 @@
-/**
- * EZUST JOYAS - Core Application & Interactive Logic
- * Luxury Boutique E-Commerce Engine
- */
 
 // --- Products Database ---
 const PRODUCTS_DATA = [
@@ -454,10 +450,10 @@ function syncCatalogCategoryButtons() {
   const bar = document.querySelector(".filter-categories");
   if (bar && liveStoreBootstrap?.categories?.length) {
     bar.innerHTML = `
-      <button class="filter-btn ${state.currentCategory === "all" ? "active" : ""}" data-category="all">Todas las Joyas</button>
       ${liveStoreBootstrap.categories.map(c => `
         <button class="filter-btn ${state.currentCategory === c.slug ? "active" : ""}" data-category="${c.slug}">${c.name}</button>
       `).join("")}
+      <button class="filter-btn ${state.currentCategory === "all" ? "active" : ""}" data-category="all">Todas las Joyas</button>
     `;
   }
   decorateCatalogCategoryButtons();
@@ -830,7 +826,7 @@ function initFilterCategoriesScroll() {
     let startX = 0;
     let scrollLeft = 0;
     let hasDragged = false;
-    const dragThreshold = 5;
+    const dragThreshold = 10;
 
     const parent = slider.closest(".filter-categories-wrap") || slider.parentElement;
     const btnLeft = parent ? parent.querySelector(".filter-scroll-left") : null;
@@ -928,53 +924,6 @@ function initFilterCategoriesScroll() {
     }
 
     window.addEventListener("resize", updateArrows);
-
-    // Slow, time-based interactive ping-pong drift when overflowing horizontally
-    if (!slider.dataset.autoPanBound) {
-      slider.dataset.autoPanBound = "true";
-      let autoDir = 1;
-      let pauseUntil = Date.now() + 700;
-      let exactScroll = slider.scrollLeft;
-      let lastTs = performance.now();
-
-      const pauseAutoPan = (ms = 2000) => {
-        pauseUntil = Date.now() + ms;
-        exactScroll = slider.scrollLeft;
-      };
-
-      slider.addEventListener("touchstart", () => pauseAutoPan(2600), { passive: true });
-      slider.addEventListener("touchend", () => pauseAutoPan(1800), { passive: true });
-      slider.addEventListener("mouseenter", () => pauseAutoPan(2500));
-      slider.addEventListener("mouseleave", () => pauseAutoPan(600));
-      slider.addEventListener("mousedown", () => pauseAutoPan(2600));
-      slider.addEventListener("wheel", () => pauseAutoPan(2000), { passive: true });
-      slider.addEventListener("click", () => pauseAutoPan(3200));
-
-      const stepAutoPan = (ts) => {
-        const dt = Math.min(48, Math.max(0, ts - lastTs));
-        lastTs = ts;
-        const now = Date.now();
-        const maxScroll = slider.scrollWidth - slider.clientWidth;
-        if (maxScroll > 4 && !isDown && now >= pauseUntil) {
-          slider.style.scrollBehavior = "auto";
-          exactScroll += autoDir * (dt * 0.011);
-          if (exactScroll >= maxScroll) {
-            exactScroll = maxScroll;
-            autoDir = -1;
-            pauseUntil = now + 450;
-          } else if (exactScroll <= 0) {
-            exactScroll = 0;
-            autoDir = 1;
-            pauseUntil = now + 450;
-          }
-          slider.scrollLeft = exactScroll;
-        } else {
-          exactScroll = slider.scrollLeft;
-        }
-        requestAnimationFrame(stepAutoPan);
-      };
-      requestAnimationFrame(stepAutoPan);
-    }
   });
 }
 
@@ -1216,8 +1165,72 @@ function updateCartBadge() {
   if (badge) badge.innerText = count;
 }
 
-function ensureCartCheckoutControls(footer) {
-  if (!footer || document.getElementById("cartCheckoutExtras")) return;
+function ensureCartVipBar(container, onUpdate) {
+  if (!container) return;
+  let bar = document.getElementById("cartVipBar");
+  if (!bar) {
+    bar = document.createElement("div");
+    bar.id = "cartVipBar";
+    bar.className = "cart-vip-bar";
+    container.appendChild(bar);
+  }
+
+  const card = getSavedLoyaltyCard();
+  if (card) {
+    const discText = card.unlockedDiscountPercent > 0
+      ? ` · <strong>${card.unlockedDiscountPercent}% OFF</strong>`
+      : ` · ${card.stampCount}/10 sellos`;
+    bar.innerHTML = `
+      <div class="cart-vip-recognized">
+        <span>🪪 <strong>${escapeHtmlSafe(card.holderName || "Clienta VIP")}</strong>${discText}</span>
+        <button type="button" class="cart-vip-switch-btn" id="cartVipSwitchBtn">Cambiar</button>
+      </div>
+    `;
+    document.getElementById("cartVipSwitchBtn").onclick = () => {
+      try { localStorage.removeItem(LOYALTY_STORAGE_KEY); } catch { }
+      ensureCartVipBar(container, onUpdate);
+      if (typeof onUpdate === "function") onUpdate();
+    };
+  } else {
+    bar.innerHTML = `
+      <div class="cart-vip-lookup">
+        <input type="text" id="cartVipLookupInput" class="cart-vip-input" placeholder="¿Tenés Tarjeta VIP? Tu WhatsApp o N°..." autocomplete="off">
+        <button type="button" id="cartVipLookupBtn" class="cart-vip-apply-btn">Usar</button>
+      </div>
+    `;
+    const runLookup = async () => {
+      const inp = document.getElementById("cartVipLookupInput");
+      const q = inp ? inp.value.trim() : "";
+      if (!q) return;
+      const found = await lookupLoyaltyCardByQuery(q);
+      if (!found) {
+        showToast("Tarjeta no encontrada", "Activá tu Tarjeta VIP gratis en la sección Fidelidad.");
+        return;
+      }
+      saveLoyaltyCard(found);
+      renderLoyaltyCardUI(found);
+      ensureCartVipBar(container, onUpdate);
+      if (typeof onUpdate === "function") onUpdate();
+      showToast("¡Clienta VIP reconocida!", `${found.holderName || "Bienvenida"} · ${found.stampCount}/10 sellos${found.unlockedDiscountPercent ? ` (${found.unlockedDiscountPercent}% OFF activo)` : ""}`);
+    };
+    document.getElementById("cartVipLookupBtn").onclick = runLookup;
+    document.getElementById("cartVipLookupInput").addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        runLookup();
+      }
+    });
+  }
+}
+
+function escapeHtmlSafe(str) {
+  return String(str || "").replace(/[&<>"']/g, m => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" }[m]));
+}
+
+function openCheckoutModal(forceTransfer = false) {
+  if (state.cart.length === 0) return;
+  const existing = document.getElementById("checkoutModalOverlay");
+  if (existing) existing.remove();
 
   const store = liveStoreBootstrap?.store;
   const paymentMethods = store?.paymentMethods || [
@@ -1229,33 +1242,253 @@ function ensureCartCheckoutControls(footer) {
     { id: "ship-andreani", name: "Andreani Envío Asegurado", costARS: 8500, freeOverARS: 120000 }
   ];
 
-  const box = document.createElement("div");
-  box.id = "cartCheckoutExtras";
-  box.className = "cart-checkout-extras";
-  box.innerHTML = `
-    <div class="cart-coupon-row">
-      <input type="text" id="cartCouponInput" class="cart-mini-input" placeholder="Código de cupón (opcional)" autocomplete="off">
-      <button type="button" id="cartApplyCouponBtn" class="cart-coupon-btn">Aplicar</button>
-    </div>
-    <div id="cartCouponStatus" class="cart-coupon-status"></div>
-    <div class="cart-checkout-fields">
-      <select id="cartShippingSelect" class="cart-mini-input" aria-label="Método de envío">
-        ${shippingMethods.map(s => `<option value="${s.id}" data-cost="${s.costARS}" data-free="${s.freeOverARS}">${s.name}${s.costARS > 0 ? ` (+$${Number(s.costARS).toLocaleString("es-AR")})` : " (Gratis)"}</option>`).join("")}
-      </select>
-      <select id="cartPaymentSelect" class="cart-mini-input" aria-label="Método de pago">
-        ${paymentMethods.map(p => `<option value="${p.id}" data-disc="${p.discountPercent}">${p.name}${p.discountPercent > 0 ? ` (${p.discountPercent}% OFF)` : ""}</option>`).join("")}
-      </select>
-      <input type="text" id="checkoutCustName" class="cart-mini-input" placeholder="Tu nombre y apellido *" required>
-      <input type="tel" id="checkoutCustPhone" class="cart-mini-input" placeholder="Tu WhatsApp (ej: 3576 41-5867) *" required>
-      <input type="text" id="checkoutCustAddress" class="cart-mini-input" placeholder="Dirección / Localidad (para envíos)">
+  const savedCard = getSavedLoyaltyCard();
+  const defaultName = savedCard?.holderName && savedCard.holderName !== "Clienta VIP" ? savedCard.holderName : "";
+  const defaultPhone = savedCard?.phone || "";
+  const transferMethod = paymentMethods.find(p => Number(p.discountPercent) > 0);
+  const defaultPayId = forceTransfer && transferMethod ? transferMethod.id : (paymentMethods[0]?.id || "pm-transfer");
+
+  const modal = document.createElement("div");
+  modal.id = "checkoutModalOverlay";
+  modal.className = "loyalty-order-modal-overlay";
+  modal.innerHTML = `
+    <div class="loyalty-order-modal checkout-clean-modal">
+      <button type="button" class="loyalty-modal-close" aria-label="Cerrar">✕</button>
+      <div class="loyalty-modal-tag">✦ Finalizar Pedido</div>
+      <h3 class="loyalty-modal-title">Datos de Entrega y Pago</h3>
+      <form id="checkoutModalForm" class="checkout-modal-form">
+        <div id="checkoutModalVipSlot"></div>
+
+        <div class="cart-coupon-row">
+          <input type="text" id="cartCouponInput" class="cart-mini-input" placeholder="Código de cupón (opcional)" value="${escapeHtmlSafe(appliedCartCoupon?.promotion?.code || "")}" autocomplete="off">
+          <button type="button" id="cartApplyCouponBtn" class="cart-coupon-btn">Aplicar</button>
+        </div>
+        <div id="cartCouponStatus" class="cart-coupon-status"></div>
+
+        <select id="cartShippingSelect" class="cart-mini-input" aria-label="Método de envío">
+          ${shippingMethods.map(s => `<option value="${s.id}" data-cost="${s.costARS}" data-free="${s.freeOverARS}">${s.name}${s.costARS > 0 ? ` (+$${Number(s.costARS).toLocaleString("es-AR")})` : " (Gratis)"}</option>`).join("")}
+        </select>
+
+        <select id="cartPaymentSelect" class="cart-mini-input" aria-label="Método de pago">
+          ${paymentMethods.map(p => `<option value="${p.id}" data-disc="${p.discountPercent}" ${p.id === defaultPayId ? "selected" : ""}>${p.name}${p.discountPercent > 0 ? ` (${p.discountPercent}% OFF)` : ""}</option>`).join("")}
+        </select>
+
+        <input type="text" id="checkoutCustName" class="cart-mini-input" placeholder="Tu nombre y apellido *" value="${escapeHtmlSafe(defaultName)}" required>
+        <input type="tel" id="checkoutCustPhone" class="cart-mini-input" placeholder="Tu WhatsApp (ej: 3576 41-5867) *" value="${escapeHtmlSafe(defaultPhone)}" required>
+        <input type="text" id="checkoutCustAddress" class="cart-mini-input" placeholder="Dirección / Localidad (para envíos)">
+
+        <div class="checkout-modal-total-row">
+          <span>Total a confirmar:</span>
+          <strong id="checkoutModalTotal">$ 0</strong>
+        </div>
+
+        <button type="submit" class="btn-luxury btn-checkout-whatsapp" style="width:100%; justify-content:center;">
+          <span>Confirmar y Sellar Tarjeta VIP</span>
+        </button>
+      </form>
     </div>
   `;
 
-  footer.insertBefore(box, footer.firstChild);
+  document.body.appendChild(modal);
+  const close = () => modal.remove();
+  modal.querySelector(".loyalty-modal-close").onclick = close;
+  modal.addEventListener("click", (ev) => { if (ev.target === modal) close(); });
 
-  document.getElementById("cartApplyCouponBtn").onclick = applyCartCoupon;
-  document.getElementById("cartShippingSelect").onchange = () => renderCart();
-  document.getElementById("cartPaymentSelect").onchange = () => renderCart();
+  const recalcModalTotal = () => {
+    const subtotal = state.cart.reduce((s, it) => s + it.priceARS * it.quantity, 0);
+    const shipOpt = document.getElementById("cartShippingSelect")?.selectedOptions?.[0];
+    const shipBase = Number(shipOpt?.dataset?.cost || 0);
+    const shipFree = Number(shipOpt?.dataset?.free || 0);
+    const shipCost = (shipFree > 0 && subtotal >= shipFree) ? 0 : shipBase;
+    const couponDisc = appliedCartCoupon ? Number(appliedCartCoupon.discountARS || 0) : 0;
+    const afterCoupon = Math.max(0, subtotal - couponDisc);
+    const payPct = Number(document.getElementById("cartPaymentSelect")?.selectedOptions?.[0]?.dataset?.disc || 0);
+    const afterPay = Math.max(0, afterCoupon - (payPct > 0 ? Math.round(afterCoupon * (payPct / 100)) : 0));
+    const loyPct = getSavedLoyaltyCard()?.unlockedDiscountPercent || 0;
+    const total = Math.max(0, afterPay - (loyPct > 0 ? Math.round(afterPay * (loyPct / 100)) : 0) + shipCost);
+    const totalEl = document.getElementById("checkoutModalTotal");
+    if (totalEl) totalEl.textContent = CURRENCY_RATES[currentCurrency].format(total);
+  };
+
+  recalcModalTotal();
+  const vipSlot = document.getElementById("checkoutModalVipSlot");
+  if (vipSlot) {
+    ensureCartVipBar(vipSlot, () => {
+      recalcModalTotal();
+      const freshCard = getSavedLoyaltyCard();
+      if (freshCard) {
+        const nInp = document.getElementById("checkoutCustName");
+        const pInp = document.getElementById("checkoutCustPhone");
+        if (nInp && !nInp.value && freshCard.holderName && freshCard.holderName !== "Clienta VIP") nInp.value = freshCard.holderName;
+        if (pInp && !pInp.value && freshCard.phone) pInp.value = freshCard.phone;
+      }
+    });
+  }
+  document.getElementById("cartApplyCouponBtn").onclick = async () => {
+    await applyCartCoupon();
+    recalcModalTotal();
+  };
+  document.getElementById("cartShippingSelect").onchange = recalcModalTotal;
+  document.getElementById("cartPaymentSelect").onchange = recalcModalTotal;
+  document.getElementById("checkoutModalForm").onsubmit = async (e) => {
+    await submitStoreCheckout(e, forceTransfer);
+    close();
+  };
+}
+
+const LOYALTY_STORAGE_KEY = "ezust_loyalty_card";
+
+function getSavedLoyaltyCard() {
+  try {
+    const raw = localStorage.getItem(LOYALTY_STORAGE_KEY);
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+}
+
+function saveLoyaltyCard(card) {
+  try {
+    if (card) localStorage.setItem(LOYALTY_STORAGE_KEY, JSON.stringify(card));
+  } catch {
+    // ignore storage errors
+  }
+}
+
+async function lookupLoyaltyCardByQuery(query) {
+  try {
+    const res = await fetch("/api/store/loyalty/lookup", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ query })
+    });
+    if (!res.ok) return null;
+    const data = await res.json();
+    return data.card || null;
+  } catch {
+    return null;
+  }
+}
+
+function buildLoyaltyStampsHTML(stamps = []) {
+  const milestones = { 2: "10%", 5: "15%", 9: "25%" };
+  let html = "";
+  for (let i = 0; i < 10; i += 1) {
+    const stamp = stamps[i] || null;
+    const milestone = milestones[i] || "";
+    const isMilestone = Boolean(milestone);
+    const isStamped = Boolean(stamp && stamp.date);
+    const classes = [
+      "loyalty-stamp",
+      isMilestone ? "loyalty-stamp--milestone" : "",
+      isStamped ? "is-stamped" : ""
+    ].filter(Boolean).join(" ");
+
+    if (isMilestone && isStamped) {
+      html += `<span class="${classes}" title="Sello ${i + 1} · ${stamp.date}"><strong>${milestone}</strong><small>${stamp.date}</small></span>`;
+    } else if (isMilestone) {
+      html += `<span class="${classes}">${milestone}</span>`;
+    } else if (isStamped) {
+      html += `<span class="${classes}" title="Compra ${i + 1} · ${stamp.date}"><span class="stamp-date">${stamp.date}</span></span>`;
+    } else {
+      html += `<span class="${classes}"></span>`;
+    }
+  }
+  return html;
+}
+
+function renderLoyaltyCardUI(card) {
+  if (!card) return;
+  const numEl = document.getElementById("loyaltyCardNumberDisplay");
+  const holderEl = document.getElementById("loyaltyCardHolderDisplay");
+  const gridEl = document.getElementById("loyaltyStampsGrid");
+  const bannerEl = document.getElementById("loyaltyCardStatusBanner");
+
+  if (numEl && card.cardNumber) {
+    numEl.textContent = card.cardNumber.replace(/\s+/g, "  ");
+  }
+  if (holderEl) {
+    if (card.holderName && card.holderName !== "Clienta VIP") {
+      holderEl.textContent = card.holderName.toUpperCase();
+      holderEl.style.display = "block";
+    } else {
+      holderEl.style.display = "none";
+    }
+  }
+  if (gridEl) {
+    gridEl.innerHTML = buildLoyaltyStampsHTML(card.stamps || []);
+  }
+  if (bannerEl) {
+    const discBadge = card.unlockedDiscountPercent > 0
+      ? `<span class="loyalty-unlocked-pill">✦ ${card.unlockedDiscountPercent}% OFF ACTIVO EN TU PRÓXIMA COMPRA</span>`
+      : "";
+    const reminderBanner = card.upcomingReminder
+      ? `<div class="loyalty-reminder-pill">🎁 ${escapeHtmlSafe(card.upcomingReminder.label)}</div>`
+      : "";
+    bannerEl.innerHTML = `
+      <div class="loyalty-status-row">
+        <strong>Tarjeta VIP N° ${card.cardNumber}</strong>
+        <span>${card.stampCount}/10 sellos · ${card.points || 0} pts</span>
+      </div>
+      <div class="loyalty-status-sub">${card.nextMilestoneText || ""}</div>
+      ${discBadge}
+      ${reminderBanner}
+    `;
+    bannerEl.style.display = "block";
+  }
+}
+
+function showLoyaltyStampModal(order, card, waUrl) {
+  const existing = document.getElementById("loyaltyOrderModal");
+  if (existing) existing.remove();
+
+  const lastStamp = card?.stamps?.[card.stamps.length - 1];
+  const modal = document.createElement("div");
+  modal.id = "loyaltyOrderModal";
+  modal.className = "loyalty-order-modal-overlay";
+  modal.innerHTML = `
+    <div class="loyalty-order-modal">
+      <button type="button" class="loyalty-modal-close" aria-label="Cerrar">✕</button>
+      <div class="loyalty-modal-tag">✦ Compra #${order.id} Confirmada</div>
+      <h3 class="loyalty-modal-title">¡Tu Tarjeta VIP fue sellada!</h3>
+      <p class="loyalty-modal-desc">
+        ${lastStamp ? `Registramos tu compra del <strong>${lastStamp.date}</strong> en el sello <strong>${card.stampCount}/10</strong>.` : "Tu tarjeta VIP está lista."}
+        Mostrá tu tarjeta virtual o ingresá tu WhatsApp en tu próxima compra para aplicar tus descuentos automáticamente.
+      </p>
+
+      <div class="loyalty-modal-card-preview">
+        <div class="loyalty-card-face loyalty-card-face--back loyalty-modal-card-back">
+          <div class="loyalty-back-stripe">
+            <p class="loyalty-back-quote">“Un detalle para que sigas disfrutando.”</p>
+            <p class="loyalty-back-thanks">GRACIAS POR ELEGIRNOS</p>
+          </div>
+          <div class="loyalty-back-title">TARJETA N° ${card.cardNumber}</div>
+          <div class="loyalty-stamps-grid">
+            ${buildLoyaltyStampsHTML(card.stamps || [])}
+          </div>
+        </div>
+      </div>
+
+      <div class="loyalty-modal-milestone">${card.nextMilestoneText || ""}</div>
+
+      <div class="loyalty-modal-actions">
+        <a href="${waUrl}" target="_blank" rel="noopener" class="btn-luxury btn-checkout-whatsapp" style="width:100%; justify-content:center; text-decoration:none;">
+          <span>Enviar Pedido y Recibir Tarjeta por WhatsApp</span>
+        </a>
+        <button type="button" class="btn-luxury btn-checkout-transfer loyalty-modal-done" style="width:100%; justify-content:center;">
+          <span>Seguir Navegando</span>
+        </button>
+      </div>
+    </div>
+  `;
+
+  document.body.appendChild(modal);
+  const close = () => modal.remove();
+  modal.querySelector(".loyalty-modal-close").onclick = close;
+  modal.querySelector(".loyalty-modal-done").onclick = close;
+  modal.addEventListener("click", (ev) => {
+    if (ev.target === modal) close();
+  });
 }
 
 async function applyCartCoupon() {
@@ -1330,6 +1563,8 @@ async function submitStoreCheckout(e, forceTransfer = false) {
     if (transferOpt) paymentMethodId = transferOpt.value;
   }
 
+  const savedCardForOrder = getSavedLoyaltyCard();
+
   try {
     const res = await fetch("/api/store/orders", {
       method: "POST",
@@ -1341,6 +1576,7 @@ async function submitStoreCheckout(e, forceTransfer = false) {
         shippingMethodId: shipSelect ? shipSelect.value : "",
         paymentMethodId,
         promoCode: appliedCartCoupon?.promotion?.code || "",
+        loyaltyCardNumber: savedCardForOrder?.cardNumber || "",
         items: state.cart.map(it => ({
           productId: it.id,
           variantId: it.variantId || undefined,
@@ -1357,6 +1593,12 @@ async function submitStoreCheckout(e, forceTransfer = false) {
     }
 
     const order = data.order;
+    const loyaltyCard = data.loyaltyCard || order.loyaltyCard || null;
+    if (loyaltyCard) {
+      saveLoyaltyCard(loyaltyCard);
+      renderLoyaltyCardUI(loyaltyCard);
+    }
+
     const waPhone = liveStoreBootstrap?.store?.whatsappNumber || "5493576415867";
     let msg = `Hola Ezüst Joyas! ✨ Confirmé mi pedido *#${order.id}* desde la tienda online:\n\n`;
     order.items.forEach(it => {
@@ -1365,6 +1607,12 @@ async function submitStoreCheckout(e, forceTransfer = false) {
     if (order.discountARS > 0) msg += `\nDescuento aplicado: -$${order.discountARS.toLocaleString("es-AR")} ARS`;
     if (order.shippingCostARS > 0) msg += `\nEnvío (${order.shippingMethod}): $${order.shippingCostARS.toLocaleString("es-AR")} ARS`;
     msg += `\n*Total: $${order.totalARS.toLocaleString("es-AR")} ARS*\nMétodo de pago: ${order.paymentMethod}\nNombre: ${order.customerName}`;
+    if (loyaltyCard) {
+      const lastStamp = loyaltyCard.stamps?.[loyaltyCard.stamps.length - 1];
+      msg += `\n\n🪪 *Tarjeta VIP:* ${loyaltyCard.cardNumber} (${loyaltyCard.stampCount}/10 sellos${lastStamp ? ` · Último sello: ${lastStamp.date}` : ""})`;
+    }
+
+    const waUrl = `https://wa.me/${waPhone}?text=${encodeURIComponent(msg)}`;
 
     state.cart = [];
     appliedCartCoupon = null;
@@ -1372,9 +1620,14 @@ async function submitStoreCheckout(e, forceTransfer = false) {
     updateCartBadge();
     renderCart();
     await loadStoreBootstrap();
+    closeDrawer(document.getElementById("cartDrawer"));
 
-    showToast(`Pedido #${order.id} registrado`, "Te redirigimos a WhatsApp para coordinar el pago y envío.");
-    window.open(`https://wa.me/${waPhone}?text=${encodeURIComponent(msg)}`, "_blank", "noopener");
+    if (loyaltyCard) {
+      showLoyaltyStampModal(order, loyaltyCard, waUrl);
+    } else {
+      showToast(`Pedido #${order.id} registrado`, "Te redirigimos a WhatsApp para coordinar el pago y envío.");
+      window.open(waUrl, "_blank", "noopener");
+    }
   } catch {
     showToast("Error de conexión", "No pudimos conectar con el servidor para registrar el pedido.");
   }
@@ -1412,12 +1665,14 @@ function renderCart() {
 
   if (footer) {
     footer.style.display = "block";
-    ensureCartCheckoutControls(footer);
+    const oldBar = footer.querySelector("#cartVipBar");
+    if (oldBar) oldBar.remove();
   }
 
   let totalARS = 0;
   let totalItems = 0;
-  container.innerHTML = "";
+  container.innerHTML = `<div class="cart-items-list" id="cartItemsList"></div>`;
+  const itemsListEl = document.getElementById("cartItemsList");
 
   state.cart.forEach((item, index) => {
     const itemTotal = item.priceARS * item.quantity;
@@ -1430,59 +1685,52 @@ function renderCart() {
       <div class="cart-item-img">
         <img src="${item.image}" alt="${item.name}">
       </div>
-      <div>
+      <div class="cart-item-info">
         <h4 class="cart-item-title">${item.name}</h4>
         <div class="cart-item-meta">${item.metal} · Talla: ${item.size}</div>
-        <div class="cart-item-price">${CURRENCY_RATES[currentCurrency].format(item.priceARS)}</div>
-        <div class="cart-qty-ctrl">
-          <button type="button" class="qty-btn" onclick="updateCartQty(${index}, -1)" aria-label="Restar una unidad">−</button>
-          <span class="qty-value">${item.quantity}</span>
-          <button type="button" class="qty-btn" onclick="updateCartQty(${index}, 1)" aria-label="Sumar una unidad">+</button>
+        <div class="cart-item-bottom-row">
+          <div class="cart-item-price">${CURRENCY_RATES[currentCurrency].format(item.priceARS)}</div>
+          <div class="cart-qty-ctrl">
+            <button type="button" class="qty-btn" onclick="updateCartQty(${index}, -1)" aria-label="Restar una unidad">−</button>
+            <span class="qty-value">${item.quantity}</span>
+            <button type="button" class="qty-btn" onclick="updateCartQty(${index}, 1)" aria-label="Sumar una unidad">+</button>
+          </div>
         </div>
       </div>
       <button type="button" class="cart-item-remove" onclick="removeCartItem(${index})" title="Eliminar" aria-label="Eliminar producto">
-        <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+        <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
           <path d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path>
         </svg>
       </button>
     `;
-    container.appendChild(itemEl);
+    itemsListEl.appendChild(itemEl);
   });
 
-  const shipSelect = document.getElementById("cartShippingSelect");
-  const paySelect = document.getElementById("cartPaymentSelect");
-  const selectedShipOpt = shipSelect?.selectedOptions?.[0];
-  const shipBase = Number(selectedShipOpt?.dataset?.cost || 0);
-  const shipFreeOver = Number(selectedShipOpt?.dataset?.free || 0);
-  const shippingARS = (shipFreeOver > 0 && totalARS >= shipFreeOver) ? 0 : shipBase;
-
-  const couponDisc = appliedCartCoupon ? Number(appliedCartCoupon.discountARS || 0) : 0;
-  const afterCoupon = Math.max(0, totalARS - couponDisc);
-  const payDiscPct = Number(paySelect?.selectedOptions?.[0]?.dataset?.disc || 0);
-  const payDisc = payDiscPct > 0 ? Math.round(afterCoupon * (payDiscPct / 100)) : 0;
-  const finalTotalARS = Math.max(0, afterCoupon - payDisc + shippingARS);
-  const cashTotalARS = Math.round(afterCoupon * 0.85) + shippingARS;
-
   if (subtotalElem) {
-    subtotalElem.innerText = CURRENCY_RATES[currentCurrency].format(finalTotalARS);
+    subtotalElem.innerText = CURRENCY_RATES[currentCurrency].format(totalARS);
   }
-  if (transferPriceElem) {
-    transferPriceElem.innerText = `$ ${cashTotalARS.toLocaleString("es-AR")}`;
+  const transferRow = document.getElementById("cartTransferDiscountRow");
+  if (transferRow) {
+    transferRow.style.display = "none";
   }
 
   if (checkoutBtn) {
     checkoutBtn.href = "#confirmar-pedido";
     checkoutBtn.removeAttribute("target");
-    checkoutBtn.onclick = (e) => submitStoreCheckout(e, false);
+    checkoutBtn.className = "btn-luxury btn-primary";
+    checkoutBtn.style.width = "100%";
+    checkoutBtn.style.justifyContent = "center";
+    checkoutBtn.onclick = (e) => {
+      e.preventDefault();
+      openCheckoutModal(false);
+    };
     if (checkoutBtnText) {
-      checkoutBtnText.innerText = `Confirmar Pedido (${totalItems} ${totalItems === 1 ? "joya" : "joyas"})`;
+      checkoutBtnText.innerText = `Continuar al Pago (${totalItems} ${totalItems === 1 ? "joya" : "joyas"})`;
     }
   }
 
   if (checkoutTransferBtn) {
-    checkoutTransferBtn.href = "#confirmar-transferencia";
-    checkoutTransferBtn.removeAttribute("target");
-    checkoutTransferBtn.onclick = (e) => submitStoreCheckout(e, true);
+    checkoutTransferBtn.style.display = "none";
   }
 }
 
@@ -1618,14 +1866,15 @@ function openProductSheet(productId) {
   const gallery = Array.isArray(product.gallery) && product.gallery.length
     ? product.gallery
     : Array.from(new Set([product.image, product.hoverImage].filter(Boolean)));
-  const isRingOrHasSizes = product.category === "anillos" || (product.sizes && product.sizes.some(s => s.toLowerCase().includes("talla") || !isNaN(s)));
-
   container.innerHTML = `
     <div class="sheet-product-layout container">
       <!-- Left Column: Gallery & Zoom -->
       <div class="sheet-gallery-col">
-        <div class="sheet-main-image-frame" id="sheetMainImgFrame">
+        <div class="sheet-main-image-frame" id="sheetMainImgFrame" onclick="openSheetPhotoLightbox()" role="button" tabindex="0" aria-label="Ampliar foto de la joya" title="Tocá para ampliar la foto">
           <img id="sheetMainImg" src="${gallery[0] || product.image}" alt="${product.name}" class="sheet-main-img">
+          <span class="sheet-zoom-hint" aria-hidden="true">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/><line x1="11" y1="8" x2="11" y2="14"/><line x1="8" y1="11" x2="14" y2="11"/></svg>
+          </span>
         </div>
         ${gallery.length > 1 ? `
           <div class="sheet-thumbs-row">
@@ -1668,62 +1917,6 @@ function openProductSheet(productId) {
 
         <p class="sheet-product-desc">${product.description}</p>
 
-        <!-- Metal Selection -->
-        <div class="sheet-option-group">
-          <label class="sheet-opt-label">Metal Noble & Acabado:</label>
-          <div class="sheet-choices-row" id="sheetMetalChoices">
-            ${product.metals.map((m, idx) => `
-              <button type="button" class="sheet-choice-btn ${idx === 0 ? 'active' : ''}" onclick="selectSheetMetal(this, '${m}')">
-                ${m}
-              </button>
-            `).join('')}
-          </div>
-        </div>
-
-        <!-- Size Selection & Embedded Sizer Toggle -->
-        ${product.sizes ? `
-          <div class="sheet-option-group">
-            <div class="sheet-opt-header">
-              <label class="sheet-opt-label">Medida / Talla Seleccionada:</label>
-              ${isRingOrHasSizes ? `
-                <button type="button" class="sheet-open-sizer-btn" onclick="toggleEmbeddedSizer()">
-                  <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="16"></line><line x1="8" y1="12" x2="16" y2="12"></line></svg>
-                  <span>Calibrar Medida Digital</span>
-                </button>
-              ` : ''}
-            </div>
-            <div class="sheet-choices-row" id="sheetSizeChoices">
-              ${product.sizes.map((s, idx) => `
-                <button type="button" class="sheet-choice-btn ${idx === 0 ? 'active' : ''}" onclick="selectSheetSize(this, '${s}')">
-                  ${s}
-                </button>
-              `).join('')}
-            </div>
-          </div>
-        ` : ''}
-
-        <!-- Embedded Interactive Digital Sizer (Right inside Product View) -->
-        <div class="embedded-ring-sizer-box ${isRingOrHasSizes ? 'active' : ''}" id="embeddedRingSizer">
-          <div class="embedded-sizer-header">
-            <h5>✦ Calibrador Digital de Tallas de Anillo</h5>
-            <button type="button" onclick="toggleEmbeddedSizer()" class="sizer-collapse-btn">Ocultar ✕</button>
-          </div>
-          <p class="sizer-hint">Deslizá el control para comparar el diámetro con un anillo que te quede cómodo:</p>
-          
-          <div class="embedded-sizer-flex">
-            <div class="embedded-sizer-controls">
-              <input type="range" min="10" max="24" step="2" value="14" class="luxury-range" id="sheetRingSlider" oninput="updateSheetRingSize(this.value)" aria-label="Calibrar medida">
-              <div class="embedded-sizer-output">
-                <span class="sizer-talla">Talla: <strong id="sheetRingNum">Nº 14</strong></span>
-                <span class="sizer-mm">Diámetro: <strong id="sheetRingMm">17.2 mm</strong></span>
-              </div>
-            </div>
-            <div class="embedded-sizer-visual">
-              <div class="embedded-ring-circle" id="sheetRingCircle" style="width: 58px; height: 58px;"></div>
-            </div>
-          </div>
-        </div>
-
         <!-- Action CTAs -->
         <div class="sheet-actions-group">
           <button type="button" class="btn-luxury btn-primary sheet-btn-add" onclick="addCurrentSheetToCart('${product.id}')">
@@ -1731,34 +1924,59 @@ function openProductSheet(productId) {
             <span>Añadir a la Bolsa de Compras</span>
           </button>
           
-          <a href="#" id="sheetWhatsappInquiryBtn" target="_blank" rel="noopener" class="btn-luxury btn-whatsapp-sheet">
-            <svg width="18" height="18" fill="currentColor" viewBox="0 0 24 24"><path d="M12.04 2c-5.46 0-9.91 4.45-9.91 9.91 0 1.75.46 3.45 1.32 4.95L2.05 22l5.25-1.38c1.45.79 3.08 1.21 4.74 1.21 5.46 0 9.91-4.45 9.91-9.91 0-2.65-1.03-5.14-2.9-7.01A9.816 9.816 0 0 0 12.04 2zm.01 1.67c2.2 0 4.26.86 5.82 2.42a8.225 8.225 0 0 1 2.41 5.83c0 4.54-3.7 8.24-8.24 8.24-1.48 0-2.93-.4-4.2-1.15l-.3-.18-3.12.82.83-3.04-.2-.31a8.196 8.196 0 0 1-1.26-4.38c0-4.54 3.7-8.24 8.24-8.24zm-3.53 3.99c-.19 0-.42.07-.64.31-.22.24-.85.83-.85 2.03 0 1.2.88 2.36 1 2.53.13.16 1.72 2.63 4.17 3.69.58.25 1.04.4 1.4.51.59.19 1.12.16 1.54.1.47-.07 1.45-.59 1.65-1.17.21-.57.21-1.06.15-1.17-.06-.1-.23-.17-.48-.29-.25-.13-1.45-.72-1.68-.8-.22-.08-.39-.13-.55.12-.16.25-.63.8-.78.96-.14.16-.29.18-.54.06-.25-.13-1.04-.38-1.98-1.22-.73-.65-1.23-1.46-1.37-1.7-.14-.25-.01-.38.11-.51.11-.11.25-.29.37-.43.13-.15.17-.25.25-.42.08-.17.04-.31-.02-.44-.06-.13-.55-1.33-.76-1.82-.2-.48-.41-.42-.56-.43l-.48-.01z"/></svg>
-            <span>Comprar / Consultar por WhatsApp</span>
+          <a href="#" id="sheetWhatsappInquiryBtn" target="_blank" rel="noopener" class="btn-luxury btn-whatsapp-sheet" aria-label="Consultar por WhatsApp por esta pieza" title="Consultar por WhatsApp por esta pieza">
+            <svg width="26" height="26" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path d="M12.04 2c-5.46 0-9.91 4.45-9.91 9.91 0 1.75.46 3.45 1.32 4.95L2.05 22l5.25-1.38c1.45.79 3.08 1.21 4.74 1.21 5.46 0 9.91-4.45 9.91-9.91 0-2.65-1.03-5.14-2.9-7.01A9.816 9.816 0 0 0 12.04 2zm.01 1.67c2.2 0 4.26.86 5.82 2.42a8.225 8.225 0 0 1 2.41 5.83c0 4.54-3.7 8.24-8.24 8.24-1.48 0-2.93-.4-4.2-1.15l-.3-.18-3.12.82.83-3.04-.2-.31a8.196 8.196 0 0 1-1.26-4.38c0-4.54 3.7-8.24 8.24-8.24zm-3.53 3.99c-.19 0-.42.07-.64.31-.22.24-.85.83-.85 2.03 0 1.2.88 2.36 1 2.53.13.16 1.72 2.63 4.17 3.69.58.25 1.04.4 1.4.51.59.19 1.12.16 1.54.1.47-.07 1.45-.59 1.65-1.17.21-.57.21-1.06.15-1.17-.06-.1-.23-.17-.48-.29-.25-.13-1.45-.72-1.68-.8-.22-.08-.39-.13-.55.12-.16.25-.63.8-.78.96-.14.16-.29.18-.54.06-.25-.13-1.04-.38-1.98-1.22-.73-.65-1.23-1.46-1.37-1.7-.14-.25-.01-.38.11-.51.11-.11.25-.29.37-.43.13-.15.17-.25.25-.42.08-.17.04-.31-.02-.44-.06-.13-.55-1.33-.76-1.82-.2-.48-.41-.42-.56-.43l-.48-.01z"/></svg>
           </a>
         </div>
 
-        <!-- Assurance Badges -->
-        <div class="sheet-assurance-grid">
-          <div class="assurance-item">
-            <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><rect x="1" y="3" width="15" height="13"></rect><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"></polygon><circle cx="5.5" cy="18.5" r="2.5"></circle><circle cx="18.5" cy="18.5" r="2.5"></circle></svg>
-            <span>Envíos asegurados a todo el país</span>
-          </div>
-          <div class="assurance-item">
-            <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
-            <span>Garantía de pureza de metales</span>
-          </div>
-          <div class="assurance-item">
-            <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path><circle cx="12" cy="10" r="3"></circle></svg>
-            <span>Atelier Belgrano 1047, Arroyito</span>
+      </div>
+    </div>
+
+    ${(() => {
+      const others = getCatalogProducts().filter(p => p.id !== product.id);
+      const sameCat = others.filter(p => p.category === product.category);
+      const rest = others.filter(p => p.category !== product.category);
+      const similar = [...sameCat, ...rest].slice(0, 6);
+      if (similar.length === 0) return "";
+      return `
+        <div class="sheet-similar-section container">
+          <h3 class="sheet-similar-title">Joyas Similares</h3>
+          <div class="sheet-similar-grid">
+            ${similar.map(sim => `
+              <article class="sheet-similar-card" onclick="openProductSheet('${sim.id}')">
+                <div class="sheet-similar-media">
+                  <img src="${sim.image}" alt="${sim.name}" loading="lazy">
+                </div>
+                <div class="sheet-similar-info">
+                  <h4 class="sheet-similar-name">${sim.name}</h4>
+                  <span class="sheet-similar-price">${CURRENCY_RATES[currentCurrency].format(getEffectivePriceARS(sim))}</span>
+                </div>
+              </article>
+            `).join("")}
           </div>
         </div>
+      `;
+    })()}
 
+    <!-- Assurance Badges -->
+    <div class="container" style="margin-top: 1.75rem; margin-bottom: 1.5rem;">
+      <div class="sheet-assurance-grid">
+        <div class="assurance-item">
+          <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><rect x="1" y="3" width="15" height="13"></rect><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"></polygon><circle cx="5.5" cy="18.5" r="2.5"></circle><circle cx="18.5" cy="18.5" r="2.5"></circle></svg>
+          <span>Envíos asegurados a todo el país</span>
+        </div>
+        <div class="assurance-item">
+          <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path><circle cx="12" cy="10" r="3"></circle></svg>
+          <span>Atelier Belgrano 1047, Arroyito</span>
+        </div>
       </div>
     </div>
   `;
 
   updateSheetWhatsappLink(product);
   canvas.classList.add("active");
+  const scrollBody = document.getElementById("productSheetBody");
+  if (scrollBody) scrollBody.scrollTop = 0;
   document.body.style.overflow = "hidden";
 }
 
@@ -1772,7 +1990,56 @@ function closeProductSheet() {
   if (canvas) {
     canvas.classList.remove("active");
   }
+  const lb = document.getElementById("sheetPhotoLightbox");
+  if (lb) lb.remove();
   document.body.style.overflow = "";
+}
+
+function openSheetPhotoLightbox() {
+  const mainImg = document.getElementById("sheetMainImg");
+  if (!mainImg || !mainImg.src) return;
+  const existing = document.getElementById("sheetPhotoLightbox");
+  if (existing) existing.remove();
+
+  const thumbImgs = Array.from(document.querySelectorAll(".sheet-thumb-btn img")).map(img => img.src);
+  const images = thumbImgs.length > 0 ? thumbImgs : [mainImg.src];
+  let idx = Math.max(0, images.indexOf(mainImg.src));
+
+  const lb = document.createElement("div");
+  lb.id = "sheetPhotoLightbox";
+  lb.className = "sheet-photo-lightbox";
+  lb.innerHTML = `
+    <button type="button" class="sheet-lightbox-close" aria-label="Cerrar foto">✕</button>
+    ${images.length > 1 ? `<button type="button" class="sheet-lightbox-nav sheet-lightbox-prev" aria-label="Foto anterior">‹</button>` : ""}
+    <img src="${images[idx]}" alt="${escapeHtmlSafe(mainImg.alt || "Joya Ezüst")}" class="sheet-lightbox-img">
+    ${images.length > 1 ? `<button type="button" class="sheet-lightbox-nav sheet-lightbox-next" aria-label="Foto siguiente">›</button>` : ""}
+  `;
+
+  document.body.appendChild(lb);
+  const imgEl = lb.querySelector(".sheet-lightbox-img");
+  const close = () => {
+    document.removeEventListener("keydown", onKey);
+    lb.remove();
+  };
+  const step = (delta) => {
+    idx = (idx + delta + images.length) % images.length;
+    imgEl.src = images[idx];
+  };
+  const onKey = (e) => {
+    if (e.key === "Escape") close();
+    else if (e.key === "ArrowLeft" && images.length > 1) step(-1);
+    else if (e.key === "ArrowRight" && images.length > 1) step(1);
+  };
+
+  document.addEventListener("keydown", onKey);
+  lb.querySelector(".sheet-lightbox-close").onclick = close;
+  if (images.length > 1) {
+    lb.querySelector(".sheet-lightbox-prev").onclick = (e) => { e.stopPropagation(); step(-1); };
+    lb.querySelector(".sheet-lightbox-next").onclick = (e) => { e.stopPropagation(); step(1); };
+  }
+  lb.addEventListener("click", (e) => {
+    if (e.target === lb) close();
+  });
 }
 
 function switchSheetImage(src, btn) {
@@ -1780,55 +2047,6 @@ function switchSheetImage(src, btn) {
   if (mainImg) mainImg.src = src;
   document.querySelectorAll(".sheet-thumb-btn").forEach(b => b.classList.remove("active"));
   if (btn) btn.classList.add("active");
-}
-
-function selectSheetMetal(btn, metal) {
-  currentSheetMetal = metal;
-  document.querySelectorAll("#sheetMetalChoices .sheet-choice-btn").forEach(b => b.classList.remove("active"));
-  btn.classList.add("active");
-}
-
-function selectSheetSize(btn, size) {
-  currentSheetSize = size;
-  document.querySelectorAll("#sheetSizeChoices .sheet-choice-btn").forEach(b => b.classList.remove("active"));
-  btn.classList.add("active");
-}
-
-function toggleEmbeddedSizer() {
-  const sizer = document.getElementById("embeddedRingSizer");
-  if (sizer) sizer.classList.toggle("active");
-}
-
-function updateSheetRingSize(val) {
-  const ringSizesMap = {
-    10: { mm: 15.9, px: 46 },
-    12: { mm: 16.5, px: 52 },
-    14: { mm: 17.2, px: 58 },
-    16: { mm: 17.8, px: 64 },
-    18: { mm: 18.5, px: 70 },
-    20: { mm: 19.1, px: 76 },
-    22: { mm: 19.7, px: 82 },
-    24: { mm: 20.4, px: 88 }
-  };
-
-  const data = ringSizesMap[val] || { mm: 17.2, px: 58 };
-  const numElem = document.getElementById("sheetRingNum");
-  const mmElem = document.getElementById("sheetRingMm");
-  const circleElem = document.getElementById("sheetRingCircle");
-
-  if (numElem) numElem.innerText = `Nº ${val}`;
-  if (mmElem) mmElem.innerText = `${data.mm} mm`;
-  if (circleElem) {
-    circleElem.style.width = `${data.px}px`;
-    circleElem.style.height = `${data.px}px`;
-  }
-
-  // Auto select matching size button if available
-  document.querySelectorAll("#sheetSizeChoices .sheet-choice-btn").forEach(btn => {
-    if (btn.innerText.trim() === String(val) || btn.innerText.includes(String(val))) {
-      selectSheetSize(btn, btn.innerText.trim());
-    }
-  });
 }
 
 function updateSheetWhatsappLink(product) {
@@ -1997,18 +2215,85 @@ function closeHeaderSearch() {
   if (searchInput) searchInput.value = "";
 }
 
-// --- VIP Newsletter ---
+// --- VIP Loyalty Card & Newsletter ---
 function initNewsletter() {
+  const cardStage = document.getElementById("loyaltyCardFlip");
+  const flipBtn = document.getElementById("loyaltyFlipHintBtn");
+
+  if (cardStage) {
+    const toggleFlip = () => {
+      const isFlipped = cardStage.classList.toggle("is-flipped");
+      cardStage.setAttribute("aria-pressed", String(isFlipped));
+    };
+
+    cardStage.addEventListener("click", toggleFlip);
+    cardStage.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        toggleFlip();
+      }
+    });
+
+    if (flipBtn) {
+      flipBtn.addEventListener("click", toggleFlip);
+    }
+  }
+
+  const savedCard = getSavedLoyaltyCard();
+  if (savedCard) {
+    renderLoyaltyCardUI(savedCard);
+    lookupLoyaltyCardByQuery(savedCard.cardNumber || savedCard.phone || savedCard.email).then((fresh) => {
+      if (fresh) {
+        saveLoyaltyCard(fresh);
+        renderLoyaltyCardUI(fresh);
+        if (fresh.upcomingReminder) {
+          showToast("Beneficio VIP", fresh.upcomingReminder.label);
+        }
+      }
+    });
+  }
+
   const form = document.getElementById("newsletterForm");
   if (!form) return;
 
-  form.onsubmit = (e) => {
+  form.onsubmit = async (e) => {
     e.preventDefault();
     const input = document.getElementById("newsletterEmail");
-    if (!input || !input.value) return;
+    const nameEl = document.getElementById("vipAccountName");
+    const bdayEl = document.getElementById("vipBirthdayInput");
+    const contact = input ? input.value.trim() : "";
+    if (!contact) return;
 
-    showToast("¡Tarjeta de Fidelidad Activada!", "Te enviamos tu membresía VIP con 10% OFF inicial y hasta 20% OFF en tu 2ª y 3ª compra.");
-    input.value = "";
+    const specialDates = Array.from(document.querySelectorAll('input[name="vipSpecialDate"]:checked')).map(el => el.value);
+
+    try {
+      const res = await fetch("/api/store/loyalty/register", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          contact,
+          name: nameEl ? nameEl.value.trim() : "",
+          birthday: bdayEl ? bdayEl.value : "",
+          specialDates
+        })
+      });
+      const data = await res.json();
+      if (!res.ok || !data.card) {
+        showToast("Error", data.error || "No pudimos activar tu tarjeta.");
+        return;
+      }
+      saveLoyaltyCard(data.card);
+      renderLoyaltyCardUI(data.card);
+      renderCart();
+      if (cardStage && !cardStage.classList.contains("is-flipped")) {
+        cardStage.classList.add("is-flipped");
+        cardStage.setAttribute("aria-pressed", "true");
+      }
+      showToast("¡Cuenta VIP Activa!", `Tarjeta N° ${data.card.cardNumber} · ${data.card.points || 0} pts (${data.card.stampCount}/10 sellos).`);
+      input.value = "";
+    } catch {
+      showToast("Error de conexión", "No pudimos conectar con el servidor.");
+    }
   };
 }
 

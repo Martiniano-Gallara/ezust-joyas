@@ -154,7 +154,19 @@ function createApp(options = {}) {
     if (pathname === "/api/store/orders" && method === "POST") {
       const body = await readJsonBody(req);
       const order = svc.createOrder(body, { isAdminManual: false, actor: null, ipAddress: ip });
-      return sendJson(res, 201, { order });
+      return sendJson(res, 201, { order, loyaltyCard: order.loyaltyCard || null });
+    }
+
+    if (pathname === "/api/store/loyalty/lookup" && method === "POST") {
+      const body = await readJsonBody(req);
+      const card = svc.lookupLoyaltyCard(body || {});
+      return sendJson(res, 200, { card: card || null });
+    }
+
+    if (pathname === "/api/store/loyalty/register" && method === "POST") {
+      const body = await readJsonBody(req);
+      const card = svc.registerLoyaltyCard(body || {});
+      return sendJson(res, 200, { card });
     }
 
     // --- Protected Admin endpoints ---

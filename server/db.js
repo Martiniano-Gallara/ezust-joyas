@@ -735,6 +735,19 @@ function createDatabase(dbPath = DB_PATH) {
       updated_at TEXT NOT NULL
     );
 
+    CREATE TABLE IF NOT EXISTS loyalty_cards (
+      id TEXT PRIMARY KEY,
+      customer_id TEXT UNIQUE NOT NULL,
+      card_number TEXT UNIQUE NOT NULL,
+      holder_name TEXT NOT NULL DEFAULT '',
+      phone TEXT NOT NULL DEFAULT '',
+      email TEXT NOT NULL DEFAULT '',
+      stamps_json TEXT NOT NULL DEFAULT '[]',
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      FOREIGN KEY (customer_id) REFERENCES customers(id) ON DELETE CASCADE
+    );
+
     CREATE TABLE IF NOT EXISTS promotions (
       id TEXT PRIMARY KEY,
       name TEXT NOT NULL,
@@ -810,6 +823,19 @@ function createDatabase(dbPath = DB_PATH) {
       created_at TEXT NOT NULL
     );
   `);
+
+  // Safe additive migrations for existing databases
+  const custCols = db.prepare("PRAGMA table_info(customers)").all().map(c => c.name);
+  if (!custCols.includes("birthday")) {
+    db.exec("ALTER TABLE customers ADD COLUMN birthday TEXT NOT NULL DEFAULT ''");
+  }
+  if (!custCols.includes("special_dates_json")) {
+    db.exec("ALTER TABLE customers ADD COLUMN special_dates_json TEXT NOT NULL DEFAULT '[]'");
+  }
+  const loyCols = db.prepare("PRAGMA table_info(loyalty_cards)").all().map(c => c.name);
+  if (!loyCols.includes("points")) {
+    db.exec("ALTER TABLE loyalty_cards ADD COLUMN points INTEGER NOT NULL DEFAULT 0");
+  }
 
   function withTransaction(fn) {
     db.exec("BEGIN IMMEDIATE;");

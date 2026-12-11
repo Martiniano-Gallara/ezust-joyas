@@ -969,34 +969,281 @@ function createServices(ctx) {
     return newId;
   }
 
+  function normalizePhoneDigits(phone) {
+    return String(phone || "").replace(/\D+/g, "");
+  }
+
+  function formatStampDDMM(isoStr) {
+    const d = isoStr ? new Date(isoStr) : new Date();
+    const dd = String(d.getDate()).padStart(2, "0");
+    const mm = String(d.getMonth() + 1).padStart(2, "0");
+    return `${dd}/${mm}`;
+  }
+
+  function generateUniqueCardNumber() {
+    for (let i = 0; i < 30; i += 1) {
+      const b3 = String(Math.floor(1000 + Math.random() * 9000));
+      const b4 = String(Math.floor(1000 + Math.random() * 9000));
+      const candidate = `1234 4558 ${b3} ${b4}`;
+      if (!db.prepare("SELECT id FROM loyalty_cards WHERE card_number = ?").get(candidate)) {
+        return candidate;
+      }
+    }
+    return `1234 4558 ${String(Date.now()).slice(-4)} ${String(Math.floor(1000 + Math.random() * 9000))}`;
+  }
+
+  function getLoyaltyDiscountForStampCount(count) {
+    if (count === 2) return 10;
+    if (count === 5) return 15;
+    if (count === 9) return 25;
+    return 0;
+  }
+
+  function getNextMilestoneText(count) {
+    if (count < 2) {
+      const rem = 2 - count;
+      return `Te ${rem === 1 ? "falta 1 compra" : `faltan ${rem} compras`} para desbloquear 10% OFF`;
+    }
+    if (count === 2) return "¡Tenés 10% OFF desbloqueado para tu próxima compra!";
+    if (count < 5) {
+      const rem = 5 - count;
+      return `Te ${rem === 1 ? "falta 1 compra" : `faltan ${rem} compras`} para desbloquear 15% OFF`;
+    }
+    if (count === 5) return "¡Tenés 15% OFF desbloqueado para tu próxima compra!";
+    if (count < 9) {
+      const rem = 9 - count;
+      return `Te ${rem === 1 ? "falta 1 compra" : `faltan ${rem} compras`} para desbloquear 25% OFF`;
+    }
+    if (count === 9) return "¡Tenés 25% OFF desbloqueado para tu próxima compra!";
+    return "¡Completaste los 10 sellos VIP!";
+  }
+
+  function computeUpcomingReminder(birthday, specialDates = []) {
+    const now = new Date();
+    const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const daysUntilMonthDay = (month1to12, day) => {
+      let target = new Date(now.getFullYear(), month1to12 - 1, day);
+      if (target < todayStart) target = new Date(now.getFullYear() + 1, month1to12 - 1, day);
+      return Math.round((target - todayStart) / 86400000);
+    };
+
+    if (birthday && /^\d{4}-\d{2}-\d{2}$/.test(birthday)) {
+      const [, mm, dd] = birthday.split("-").map(Number);
+      const diff = daysUntilMonthDay(mm, dd);
+      if (diff === 0) return { type: "birthday", label: "¡Hoy es tu cumpleaños! Tenés un mimo VIP esperándote." };
+      if (diff <= 10) return { type: "birthday", label: `¡Faltan ${diff} días para tu cumpleaños! Elegí tu regalo VIP.` };
+    }
+    if (specialDates.includes("dia_mujer")) {
+      const diff = daysUntilMonthDay(3, 8);
+      if (diff <= 10) return { type: "dia_mujer", label: "¡Se acerca el Día de la Mujer! Descubrí piezas pensadas para vos." };
+    }
+    if (specialDates.includes("dia_madre")) {
+      // 3rd Sunday of October in Argentina
+      const oct1 = new Date(now.getFullYear(), 9, 1);
+      const firstSun = 1 + ((7 - oct1.getDay()) % 7);
+      const thirdSun = firstSun + 14;
+      const diff = daysUntilMonthDay(10, thirdSun);
+      if (diff <= 14) return { type: "dia_madre", label: "¡Se acerca el Día de la Madre! Sorprendé con una joya eterna." };
+    }
+    return null;
+  }
+
+  function mapLoyaltyCard(row) {
+    if (!row) return null;
+    let stamps = [];
+    try {
+      stamps = JSON.parse(row.stamps_json || "[]");
+      if (!Array.isArray(stamps)) stamps = [];
+    } catch {
+      stamps = [];
+    }
+    const cust = db.prepare("SELECT birthday, special_dates_json FROM customers WHERE id = ?").get(row.customer_id);
+    let specialDates = [];
+    try {
+      specialDates = JSON.parse(cust?.special_dates_json || "[]");
+      if (!Array.isArray(specialDates)) specialDates = [];
+    } catch {
+      specialDates = [];
+    }
+    const birthday = cust?.birthday || "";
+    const stampCount = stamps.length;
+    const unlockedDiscountPercent = getLoyaltyDiscountForStampCount(stampCount);
+    return {
+      id: row.id,
+      customerId: row.customer_id,
+      cardNumber: row.card_number,
+      holderName: row.holder_name || "",
+      phone: row.phone || "",
+      email: row.email || "",
+      birthday,
+      specialDates,
+      points: Number(row.points) || 0,
+      stamps,
+      stampCount,
+      unlockedDiscountPercent,
+      nextMilestoneText: getNextMilestoneText(stampCount),
+      upcomingReminder: computeUpcomingReminder(birthday, specialDates),
+      createdAt: row.created_at,
+      updatedAt: row.updated_at
+    };
+  }
+
+  function getOrCreateLoyaltyCardForCustomer(customerId, { name = "", phone = "", email = "" } = {}) {
+    const existing = db.prepare("SELECT * FROM loyalty_cards WHERE customer_id = ?").get(customerId);
+    const now = nowIso();
+    if (existing) {
+      db.prepare(`
+        UPDATE loyalty_cards SET
+          holder_name = COALESCE(NULLIF(?, ''), holder_name),
+          phone = COALESCE(NULLIF(?, ''), phone),
+          email = COALESCE(NULLIF(?, ''), email),
+          updated_at = ?
+        WHERE id = ?
+      `).run(String(name || "").trim(), String(phone || "").trim(), String(email || "").trim().toLowerCase(), now, existing.id);
+      return mapLoyaltyCard(db.prepare("SELECT * FROM loyalty_cards WHERE id = ?").get(existing.id));
+    }
+
+    const id = generateId("loy");
+    const cardNumber = generateUniqueCardNumber();
+    db.prepare(`
+      INSERT INTO loyalty_cards (id, customer_id, card_number, holder_name, phone, email, stamps_json, created_at, updated_at)
+      VALUES (?, ?, ?, ?, ?, ?, '[]', ?, ?)
+    `).run(id, customerId, cardNumber, String(name || "").trim(), String(phone || "").trim(), String(email || "").trim().toLowerCase(), now, now);
+    return mapLoyaltyCard(db.prepare("SELECT * FROM loyalty_cards WHERE id = ?").get(id));
+  }
+
+  function stampCustomerLoyaltyCard(customerId, { name = "", phone = "", email = "", orderId = "", createdAt = "", orderTotalARS = 0 } = {}) {
+    const card = getOrCreateLoyaltyCardForCustomer(customerId, { name, phone, email });
+    const now = createdAt || nowIso();
+    let stamps = Array.isArray(card.stamps) ? [...card.stamps] : [];
+    if (stamps.length >= 10) {
+      stamps = [];
+    }
+    stamps.push({
+      index: stamps.length,
+      date: formatStampDDMM(now),
+      orderId: String(orderId || ""),
+      createdAt: now
+    });
+    const earnedPoints = Math.max(10, Math.floor((Number(orderTotalARS) || 0) / 1000));
+    const nextPoints = (Number(card.points) || 0) + earnedPoints;
+    db.prepare("UPDATE loyalty_cards SET stamps_json = ?, points = ?, updated_at = ? WHERE id = ?")
+      .run(JSON.stringify(stamps), nextPoints, nowIso(), card.id);
+    return mapLoyaltyCard(db.prepare("SELECT * FROM loyalty_cards WHERE id = ?").get(card.id));
+  }
+
+  function lookupLoyaltyCard({ query = "", phone = "", email = "", cardNumber = "" } = {}) {
+    const raw = String(query || "").trim();
+    const cleanPhone = normalizePhoneDigits(phone || (raw && !raw.includes("@") ? raw : ""));
+    const cleanEmail = String(email || (raw.includes("@") ? raw : "")).trim().toLowerCase();
+    const cleanCardDigits = normalizePhoneDigits(cardNumber || raw);
+
+    const allCards = db.prepare("SELECT * FROM loyalty_cards ORDER BY updated_at DESC").all();
+    const found = allCards.find(c => {
+      if (cleanCardDigits.length >= 12 && normalizePhoneDigits(c.card_number) === cleanCardDigits) return true;
+      if (cleanEmail && String(c.email || "").trim().toLowerCase() === cleanEmail) return true;
+      if (cleanPhone.length >= 6) {
+        const cardDigits = normalizePhoneDigits(c.phone);
+        if (cardDigits && (cardDigits === cleanPhone || cardDigits.endsWith(cleanPhone) || cleanPhone.endsWith(cardDigits))) {
+          return true;
+        }
+      }
+      return false;
+    });
+
+    return found ? mapLoyaltyCard(found) : null;
+  }
+
+  function registerLoyaltyCard({ contact = "", name = "", phone = "", email = "", birthday = "", specialDates = [] } = {}) {
+    const cleanPhone = String(phone || (!String(contact).includes("@") ? contact : "")).trim();
+    const cleanEmail = String(email || (String(contact).includes("@") ? contact : "")).trim().toLowerCase();
+    const cleanName = String(name || "").trim();
+    if (!cleanPhone && !cleanEmail) {
+      throw new HttpError(400, "Ingresá tu WhatsApp o correo electrónico.");
+    }
+    const cleanBirthday = String(birthday || "").trim();
+    const cleanDates = Array.isArray(specialDates) ? specialDates.map(s => String(s).trim()).filter(Boolean) : [];
+
+    const existing = lookupLoyaltyCard({ phone: cleanPhone, email: cleanEmail, query: contact });
+    let customerId = existing ? existing.customerId : null;
+    if (!customerId) {
+      customerId = upsertCustomerFromOrder({
+        name: cleanName || "Clienta VIP",
+        phone: cleanPhone,
+        email: cleanEmail
+      });
+    } else {
+      db.prepare(`
+        UPDATE customers SET
+          name = COALESCE(NULLIF(?, ''), name),
+          phone = COALESCE(NULLIF(?, ''), phone),
+          email = COALESCE(NULLIF(?, ''), email),
+          updated_at = ?
+        WHERE id = ?
+      `).run(cleanName, cleanPhone, cleanEmail, nowIso(), customerId);
+    }
+
+    if (cleanBirthday) {
+      db.prepare("UPDATE customers SET birthday = ?, updated_at = ? WHERE id = ?").run(cleanBirthday, nowIso(), customerId);
+    }
+    if (cleanDates.length > 0) {
+      db.prepare("UPDATE customers SET special_dates_json = ?, updated_at = ? WHERE id = ?").run(JSON.stringify(cleanDates), nowIso(), customerId);
+    }
+
+    const card = getOrCreateLoyaltyCardForCustomer(customerId, {
+      name: cleanName || "Clienta VIP",
+      phone: cleanPhone,
+      email: cleanEmail
+    });
+    if (!existing && Number(card.points) === 0) {
+      db.prepare("UPDATE loyalty_cards SET points = 20, updated_at = ? WHERE id = ?").run(nowIso(), card.id);
+    }
+    return mapLoyaltyCard(db.prepare("SELECT * FROM loyalty_cards WHERE id = ?").get(card.id));
+  }
+
   function listCustomers({ search = "", filter = "all" } = {}) {
     const rows = db.prepare(`
       SELECT
         c.*,
+        l.card_number AS loyalty_card_number,
+        l.points AS loyalty_points,
+        l.stamps_json AS loyalty_stamps_json,
         COUNT(CASE WHEN o.order_status NOT IN ('cancelado', 'devuelto') THEN o.id END) AS orders_count,
         COALESCE(SUM(CASE WHEN o.order_status NOT IN ('cancelado', 'devuelto') THEN o.total_ars ELSE 0 END), 0) AS total_spent,
         MAX(o.created_at) AS last_order_at
       FROM customers c
+      LEFT JOIN loyalty_cards l ON l.customer_id = c.id
       LEFT JOIN orders o ON o.customer_id = c.id
       GROUP BY c.id
       ORDER BY total_spent DESC, c.created_at DESC
     `).all();
 
-    let list = rows.map(r => ({
-      id: r.id,
-      name: r.name,
-      email: r.email,
-      phone: r.phone,
-      dni: r.dni,
-      city: r.city,
-      address: r.address,
-      notes: r.notes,
-      ordersCount: Number(r.orders_count) || 0,
-      totalSpent: Number(r.total_spent) || 0,
-      isRecurrent: Number(r.orders_count) >= 2,
-      lastOrderAt: r.last_order_at,
-      createdAt: r.created_at
-    }));
+    let list = rows.map(r => {
+      let specialDates = [];
+      let stampCount = 0;
+      try { specialDates = JSON.parse(r.special_dates_json || "[]"); } catch { specialDates = []; }
+      try { const st = JSON.parse(r.loyalty_stamps_json || "[]"); stampCount = Array.isArray(st) ? st.length : 0; } catch { stampCount = 0; }
+      return {
+        id: r.id,
+        name: r.name,
+        email: r.email,
+        phone: r.phone,
+        dni: r.dni,
+        city: r.city,
+        address: r.address,
+        notes: r.notes,
+        birthday: r.birthday || "",
+        specialDates,
+        cardNumber: r.loyalty_card_number || "",
+        points: Number(r.loyalty_points) || 0,
+        stampCount,
+        ordersCount: Number(r.orders_count) || 0,
+        totalSpent: Number(r.total_spent) || 0,
+        isRecurrent: Number(r.orders_count) >= 2,
+        lastOrderAt: r.last_order_at,
+        createdAt: r.created_at
+      };
+    });
 
     const q = String(search).trim().toLowerCase();
     if (q) {
@@ -1226,9 +1473,27 @@ function createServices(ctx) {
         paymentMethodName = "A coordinar";
       }
 
+      const customerId = upsertCustomerFromOrder({
+        customerId: payload.customerId || null,
+        name: customerName,
+        phone: payload.customerPhone,
+        email: payload.customerEmail,
+        address: payload.shippingAddress
+      });
+
+      // Loyalty Card Discount (automatic for returning VIP clients when milestone unlocked)
+      let loyaltyDiscountARS = 0;
+      const existingLoyalty = !isAdminManual
+        ? lookupLoyaltyCard({ phone: payload.customerPhone, email: payload.customerEmail, cardNumber: payload.loyaltyCardNumber })
+        : null;
+      if (existingLoyalty && existingLoyalty.unlockedDiscountPercent > 0) {
+        const afterPromoAndPay = Math.max(0, subtotalARS - promoDiscountARS - paymentDiscountARS);
+        loyaltyDiscountARS = Math.round(afterPromoAndPay * (existingLoyalty.unlockedDiscountPercent / 100));
+      }
+
       // Manual extra discount allowed only for admin manual sales
       const manualDiscount = isAdminManual ? Math.max(0, Math.round(Number(payload.manualDiscountARS) || 0)) : 0;
-      const totalDiscountARS = Math.min(subtotalARS, promoDiscountARS + paymentDiscountARS + manualDiscount);
+      const totalDiscountARS = Math.min(subtotalARS, promoDiscountARS + paymentDiscountARS + loyaltyDiscountARS + manualDiscount);
 
       // Shipping method
       let shippingMethodName = String(payload.shippingMethod || "").trim();
@@ -1251,14 +1516,6 @@ function createServices(ctx) {
       const paymentStatus = isAdminManual && VALID_PAYMENT_STATUSES.includes(payload.paymentStatus)
         ? payload.paymentStatus
         : "pendiente";
-
-      const customerId = upsertCustomerFromOrder({
-        customerId: payload.customerId || null,
-        name: customerName,
-        phone: payload.customerPhone,
-        email: payload.customerEmail,
-        address: payload.shippingAddress
-      });
 
       const orderId = generateOrderNumber();
 
@@ -1347,6 +1604,18 @@ function createServices(ctx) {
         }
       }
 
+      let stampedCard = null;
+      if (!RESTORING_STATUSES.has(orderStatus)) {
+        stampedCard = stampCustomerLoyaltyCard(customerId, {
+          name: customerName,
+          phone: payload.customerPhone,
+          email: payload.customerEmail,
+          orderId,
+          createdAt: now,
+          orderTotalARS: totalARS
+        });
+      }
+
       logAudit({
         userId: actor ? actor.id : null,
         userName: actor ? actor.name : customerName,
@@ -1358,7 +1627,11 @@ function createServices(ctx) {
         ipAddress
       });
 
-      return getOrderById(orderId);
+      const createdOrder = getOrderById(orderId);
+      if (createdOrder && stampedCard) {
+        createdOrder.loyaltyCard = stampedCard;
+      }
+      return createdOrder;
     });
   }
 
@@ -2180,6 +2453,8 @@ function createServices(ctx) {
     listCustomers,
     getCustomerDetail,
     saveCustomer,
+    lookupLoyaltyCard,
+    registerLoyaltyCard,
     createOrder,
     listOrders,
     getOrderById,
